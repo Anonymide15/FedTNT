@@ -1,6 +1,7 @@
 """
 Description: This module defines feedforward neural network models for image classification using PyTorch.
 
+Author: Anonymous
 Date: 04-04-2025
 Version: 2.0
 """
@@ -15,7 +16,7 @@ from torch.utils.data import DataLoader
 
 import constants
 
-DEVICE = torch.device("cuda")  # Try "cuda" to train on GPU
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # Try "cuda" to train on GPU
 print(
     f"Training on {DEVICE} using PyTorch {torch.__version__}"
 )

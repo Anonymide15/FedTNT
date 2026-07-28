@@ -6,6 +6,7 @@ Clustering,” in Proceedings of the 41st International Conference on Machine Le
 
 Assumption: No adding or removing (refer to the appendix H.4.) of global models (θ_k) are done.
 
+Author: Anonymous
 Date: 04-12-2025
 Version: 1.0
 """
@@ -19,7 +20,7 @@ from torch.utils.data import DataLoader
 import constants
 from models.model import set_parameters
 
-DEVICE = torch.device("cuda")  # Try "cuda" to train on GPU
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # Try "cuda" to train on GPU
 print(
     f"Training on {DEVICE} using PyTorch {torch.__version__}"
 )

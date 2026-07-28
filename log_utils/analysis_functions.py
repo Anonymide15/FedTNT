@@ -1,6 +1,7 @@
 """
 Description: This module contains the functions to analyse the log data.
 
+Author: Anonymous
 Date: 10-01-2025
 Version: 1.0
 """

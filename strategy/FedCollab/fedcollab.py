@@ -5,6 +5,7 @@ FedCollab is introduced in small steps. The strategy follows the same public int
 delegates aggregation to FedAvg until coalition-aware aggregation is wired into the federated network. The helper
 functions below mirror the original FedCollab collaboration optimization objective.
 
+Author: Anonymous
 Date: 19-05-2026
 Version: 1.0
 """

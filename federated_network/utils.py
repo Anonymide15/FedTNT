@@ -1,6 +1,7 @@
 """
 Description: This script contains utility functions required for operations of the federated network.
 
+Author: Anonymous
 Date: 09-12-2024
 Version: 1.0
 """
@@ -474,13 +475,12 @@ def train_client_models(all_clients, sampled_client_ids, servers: List[Server], 
                 round_client_loss_and_accuracy.append(client.evaluate())
 
             # Train the client models using the server aggregated parameters
+            expected_learning_rate = client.get_expected_fit_learning_rate(drift.drifted_client_indices)
             client.fit(drift.is_drift, drift.is_drift_end, server.model.state_dict(), client.client_id,
-                       client.drift_recovery_method, drift.drifted_client_indices, dataset_name)
+                       client.drift_recovery_method, drift.drifted_client_indices, dataset_name,
+                       expected_learning_rate=expected_learning_rate)
         else:
-            # If the client is not sampled, perform local training without server parameters
-            client.fit(drift.is_drift, drift.is_drift_end, None, client.client_id, client.drift_recovery_method,
-                       drift.drifted_client_indices)
-
+            # If the client is not sampled, keep its current model for this round.
             if is_server_adaptability:
                 round_client_loss_and_accuracy.append(client.evaluate())
 
@@ -535,12 +535,19 @@ def handle_after_drift_configurations(drift: Drift, server_hierarchy: List[Any],
     """
     if drift.is_drift:  # execute only once: after the drift period ends
         if not drift_recovery_parameters['recovery_method'] == constants.RecoveryAlgorithm.FEDRC:
-            # Change the aggregation strategy back to FedAvg outside the drift window
-            change_server_aggregation_strategy(server_hierarchy, constants.RecoveryAlgorithm.FEDAVG, drift)
+            # Ditto is the selected personalized-FL method for the run, not a transient drift-only fallback.
+            server_recovery_method = drift_recovery_parameters['base_aggregation_method']
+            client_recovery_method = drift_recovery_parameters['base_aggregation_method']
+            if drift_recovery_parameters['recovery_method'] == constants.RecoveryAlgorithm.DITTO:
+                server_recovery_method = constants.RecoveryAlgorithm.DITTO
+                client_recovery_method = constants.RecoveryAlgorithm.DITTO
+
+            # Change the aggregation strategy outside the drift window.
+            change_server_aggregation_strategy(server_hierarchy, server_recovery_method, drift)
 
             if not drift_recovery_parameters['recovery_method'] == constants.RecoveryAlgorithm.FLUID:
-                # Change the clients' (all of them) drift recovery method
-                change_client_drift_recovery_method(clients, drift_recovery_parameters['base_aggregation_method'],
+                # Change the clients' recovery method.
+                change_client_drift_recovery_method(clients, client_recovery_method,
                                                     drift.drifted_client_indices)
             else:
                 # FLUID

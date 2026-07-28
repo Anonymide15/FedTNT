@@ -1,6 +1,7 @@
 """
 Description: This module defines a federated network.
 
+Author: Anonymous
 Date: 19-10-2024
 Version: 1.0
 """
@@ -178,7 +179,13 @@ class FederatedNetwork:
 
     def sample_clients(self) -> List[Client]:
         """ Sample clients from the client pool and returns a list of client instances """
-        return random.sample(self.clients, int(self.client_select_fraction * len(self.clients)))
+        if self.client_select_fraction >= 1:
+            return self.clients
+        if self.client_select_fraction <= 0:
+            raise ValueError("client_select_fraction must be greater than 0.")
+
+        sample_count = max(1, int(self.client_select_fraction * len(self.clients)))
+        return random.sample(self.clients, sample_count)
 
     def run_simulation(self, file_save_path=None, log_save_path=None) -> None:
         """
@@ -205,7 +212,8 @@ class FederatedNetwork:
         # Train the clients initially using their local data
         initial_client_loss_and_accuracy = client_initial_training(self.clients, self.drift.is_drift,
                                                                    self.drift.is_drift_end,
-                                                                   self.drift_recovery_parameters['recovery_method'])
+                                                                   self.drift_recovery_parameters['recovery_method'],
+                                                                   self.drift.drifted_client_indices)
         # clients_loss_and_accuracy.append(initial_client_loss_and_accuracy)
 
         # Load the test set for server evaluation
@@ -217,9 +225,8 @@ class FederatedNetwork:
             handle_drift_for_round(_round, self.drift, self.server_hierarchy, self.drift_recovery_parameters,
                                    self.clients)
 
-            # 2. Sample clients participating in the current round TODO: transfer the following part ot a separate module
-            # Clients sampled for a single round. In this simulation, all clients are sampled, in order (not randomly)
-            sampled_clients = self.clients
+            # 2. Sample clients participating in the current round
+            sampled_clients = self.sample_clients()
 
             # Extract the sampled client IDs and store them
             sampled_client_ids = [client.client_id for client in sampled_clients]

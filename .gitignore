@@ -21,8 +21,6 @@ rad.json
 #Test results file
 TestResults.xml
 *.txt
-!FedCollab_integration_plan.txt
-!integration_progress.txt
 #IDEA specific file
 *.idea
 #ipynb_checkpoints
@@ -44,3 +42,4 @@ configs/
 configs/**
 paper2/
 paper2/**
+jupyter_notebooks/jupyternotebooks_for_plots

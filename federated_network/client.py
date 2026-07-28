@@ -1,6 +1,7 @@
 """
 Description: This module defines a client of the federated network.
 
+Author: Anonymous
 Date: 18-10-2024
 Version: 1.0
 """
@@ -19,7 +20,7 @@ from models.model import train, test, CNNModel, rapid_train, fedau_clientside_tr
 from strategy.Ditto import train_ditto_personal_model
 from strategy.FedRC import fedrc
 
-DEVICE = torch.device("cuda")  # Try "cuda" to train on GPU
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # Try "cuda" to train on GPU
 print(
     f"Training on {DEVICE} using PyTorch {torch.__version__}"
 )
@@ -52,11 +53,11 @@ class Client:
         if learning_rates:
             self.learning_rates.update(learning_rates)
         self.ditto_parameters = {
-            'ditto_lambda': 1.0,
+            'ditto_lambda': 0.05,
             'ditto_learning_rate': None,
             'ditto_personal_epochs': None,
             'ditto_dynamic_lambda': False,
-            'ditto_lambda_candidates': [0.1, 1.0, 2.0],
+            'ditto_lambda_candidates': [0.05, 0.1, 0.3],
             'ditto_eval_personalized': True,
         }
         if drift_recovery_parameters:
@@ -147,6 +148,48 @@ class Client:
         self.testloader = convert_dataset_to_loader(_dataset=self.testset, _batch_size=self.mini_batch_size,
                                                     _is_shuffle=False)
 
+    @staticmethod
+    def _normalize_drifted_client_ids(_drifted_client_indices: List) -> set:
+        """
+        Flatten drifted-client indices into a set of client IDs.
+        :param _drifted_client_indices: List of client indices or client-index groups
+        :return: Set of drifted client IDs
+        """
+        drifted_client_ids = set()
+
+        if not _drifted_client_indices:
+            return drifted_client_ids
+
+        for client_group in _drifted_client_indices:
+            if isinstance(client_group, (list, tuple, set)):
+                drifted_client_ids.update(Client._normalize_drifted_client_ids(client_group))
+            else:
+                drifted_client_ids.add(client_group)
+
+        return drifted_client_ids
+
+    def is_drifted_for_learning_rate(self, _drifted_client_indices: List) -> bool:
+        """
+        Check whether this client belongs to the drifted client group used for learning-rate selection.
+        :param _drifted_client_indices: List of client indices or client-index groups
+        :return: True if this client is in the drifted group
+        """
+        return self.client_id in self._normalize_drifted_client_ids(_drifted_client_indices)
+
+    def get_expected_fit_learning_rate(self, _drifted_client_indices: List) -> float:
+        """
+        Select the expected fitting learning rate for this client.
+        :param _drifted_client_indices: List of client indices or client-index groups
+        :return: Expected learning rate to use for fitting this client
+        """
+        if not _drifted_client_indices:
+            return self.learning_rates['default_learning_rate']
+
+        if self.is_drifted_for_learning_rate(_drifted_client_indices):
+            return self.learning_rates['drifted_client_learning_rate']
+
+        return self.learning_rates['non_drifted_client_learning_rate']
+
     def _get_fit_learning_rate(self, _client_id: int, _drifted_client_indices: List) -> float:
         """
         Select the fitting learning rate based on configured drifted/non-drifted client rates
@@ -154,21 +197,10 @@ class Client:
         :param _drifted_client_indices: List of client indices or client-index groups that have experienced drift
         :return: Learning rate to use for fitting the given client
         """
-        if not _drifted_client_indices:
-            return self.learning_rates['default_learning_rate']
+        if _client_id != self.client_id:
+            raise ValueError("Learning-rate selection client ID does not match this client.")
 
-        drifted_client_ids = set()
-        for client_group in _drifted_client_indices:
-            # Drifted clients can be represented as grouped lists or a flat list of client IDs.
-            if isinstance(client_group, (list, tuple, set)):
-                drifted_client_ids.update(client_group)
-            else:
-                drifted_client_ids.add(client_group)
-
-        if _client_id in drifted_client_ids:
-            return self.learning_rates['drifted_client_learning_rate']
-
-        return self.learning_rates['non_drifted_client_learning_rate']
+        return self.get_expected_fit_learning_rate(_drifted_client_indices)
 
     def _ensure_ditto_personal_model(self) -> None:
         """
@@ -221,7 +253,8 @@ class Client:
         self.ditto_selected_lambda = selected_lambdas[-1] if selected_lambdas else self.ditto_parameters['ditto_lambda']
 
     def fit(self, _is_drift: bool, _is_drift_end: bool, server_model_parameters: OrderedDict, _client_id: int,
-            drift_recovery_method: str, _drifted_client_indices: List, _dataset_name: str) -> None:
+            drift_recovery_method: str, _drifted_client_indices: List, _dataset_name: str,
+            expected_learning_rate: float = None) -> None:
         """
         Train the client model using new data and server parameters and return the updated model weights and biases
         :param _is_drift: Flag indicating whether drift has occurred or not
@@ -231,9 +264,14 @@ class Client:
         :param _drifted_client_indices: List of client indices or client-index groups that have experienced drift
         :param _client_id: Client ID of the given client
         :param _dataset_name: Name of the dataset
+        :param expected_learning_rate: Optional non-mutating verification value computed before fit is called
         :return: None
         """
         _learning_rate = self._get_fit_learning_rate(_client_id, _drifted_client_indices)
+        if expected_learning_rate is not None and abs(_learning_rate - expected_learning_rate) > 1e-12:
+            raise ValueError("Client learning-rate verification failed for client "
+                             + str(self.client_id) + ": expected " + str(expected_learning_rate)
+                             + ", got " + str(_learning_rate))
 
         if drift_recovery_method == constants.RecoveryAlgorithm.DITTO:
             self._fit_ditto(server_model_parameters, _learning_rate)
@@ -308,13 +346,14 @@ class Client:
 
 
 def client_initial_training(_clients: List[Client], _is_drift: bool, _is_drift_end: bool,
-                            _drift_recovery_method: str = None) -> List:
+                            _drift_recovery_method: str = None, _drifted_client_indices: List = None) -> List:
     """
     Train the clients initially using their local data.
     :param _clients: List of client instances
     :param _is_drift: Flag indicating whether drift has occurred or not
     :param _is_drift_end: Flag indicating whether the drift period has ended or not
     :param _drift_recovery_method: Drift recovery method to be used by the client
+    :param _drifted_client_indices: List of client indices or client-index groups selected to undergo drift
     :return:  List of loss and accuracy of each client after the initial training
         1. FedRC: [([loss1, loss2,...], [acc1, acc2,...]), ..., ]
         2. Others: [(loss, accuracy), ..., ]
@@ -323,8 +362,9 @@ def client_initial_training(_clients: List[Client], _is_drift: bool, _is_drift_e
     # All the clients are trained individually using local data initially
     for client in _clients:
         client.sample_data()
-        # We assume no drift during initial training. Hence, drift related parameters are set to None
-        client.fit(_is_drift, _is_drift_end, None, client.client_id, _drift_recovery_method, None, None)
+        expected_learning_rate = client.get_expected_fit_learning_rate(_drifted_client_indices)
+        client.fit(_is_drift, _is_drift_end, None, client.client_id, _drift_recovery_method,
+                   _drifted_client_indices, None, expected_learning_rate=expected_learning_rate)
 
         if _drift_recovery_method == constants.RecoveryAlgorithm.FEDRC:
             # Evaluate all FedRC models in the client
@@ -342,15 +382,16 @@ def change_client_drift_recovery_method(clients: List[Client], drift_recovery_me
     Change the drift recovery method of the clients.
     :param clients: List of client instances
     :param drift_recovery_method: New drift recovery method to be set
-    :param drifted_client_indices: List of client indices that have experienced drift
+    :param drifted_client_indices: List of client indices or client-index groups that have experienced drift
     """
+    drifted_client_ids = Client._normalize_drifted_client_ids(drifted_client_indices)
     if not drift_recovery_method == constants.RecoveryAlgorithm.FEDEX:
         for client in clients:
-            if client.client_id in drifted_client_indices:
+            if client.client_id in drifted_client_ids:
                 client.drift_recovery_method = drift_recovery_method
     else:  # for FedEx
         for client in clients:  # FedEx variant 1
-            if client.client_id in drifted_client_indices:
+            if client.client_id in drifted_client_ids:
                 client.drift_recovery_method = drift_recovery_method
 
 

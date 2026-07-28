@@ -1,6 +1,7 @@
 """
 Description: This module defines a server of the federated network.
 
+Author: Anonymous
 Date: 19-10-2024
 Version: 1.0
 """
@@ -130,9 +131,13 @@ def model_aggregation_oracle(server: Server, sampled_clients: List[Client], verb
     client_model_parameters = {}
 
     if sampled_clients:  # Star topology
+        client_map = {client.client_id: client for client in sampled_clients}
         # Get model parameters from all participating clients
-        client_model_parameters = {client_id: sampled_clients[client_id].model.state_dict()
-                                   for client_id in server.client_ids}
+        client_model_parameters = {
+            client_id: client_map[client_id].model.state_dict()
+            for client_id in server.client_ids
+            if client_id in client_map
+        }
 
     if verbose:
         print('aggregate models: server:' + str(server.server_id) + ' -> ' + 'clients:' + str(server.client_ids))
@@ -189,23 +194,27 @@ def model_aggregation_fedau_fluid(server: Server, sampled_clients: List[Client],
         drifted_client_ids = set(drift.drifted_client_indices or [])
 
     if drift.is_drift and drifted_client_ids:
+        client_map = {client.client_id: client for client in sampled_clients}
+        participating_client_ids = [client_id for client_id in server.client_ids if client_id in client_map]
         # Collect the parameters to a dictionary (client_id: aux_classifier_parameters)
-        client_aux_classifier_parameters = {client_id:
-                                                (sampled_clients[
-                                                     client_id].auxiliary_classifier_parameters  # get aux classifier params
-                                                 if client_id in drifted_client_ids else None)
-                                            # drifted clients only
-                                            for client_id in
-                                            server.client_ids}  # connected to this server
+        client_aux_classifier_parameters = {
+            client_id: (client_map[client_id].auxiliary_classifier_parameters
+                        if client_id in drifted_client_ids else None)
+            for client_id in participating_client_ids
+        }
 
         # Get model parameters from all participating clients
-        client_model_parameters = {client_id: sampled_clients[client_id].model.state_dict()
-                                   for client_id in server.client_ids}
+        client_model_parameters = {
+            client_id: client_map[client_id].model.state_dict()
+            for client_id in participating_client_ids
+        }
 
         if verbose:
             print('aggregate models: server:' + str(server.server_id) + ' -> ' + 'clients:' + str(server.client_ids))
 
-        server.train(client_model_parameters, client_aux_classifier_parameters, ema_weight, _dataset_name=_dataset_name)
+        if client_model_parameters:
+            server.train(client_model_parameters, client_aux_classifier_parameters, ema_weight,
+                         _dataset_name=_dataset_name)
 
 
 def model_aggregation_fedavg(server: Server, sampled_clients: List[Client], server_hierarchy, depth_level,
@@ -606,6 +615,10 @@ def change_server_aggregation_strategy(server_hierarchy: List[Any], drift_recove
     elif drift_recovery_method == constants.RecoveryAlgorithm.FEDCOLLAB:
         for server in server_hierarchy[-1]:  # applied only to leaf servers
             server.strategy = strategy.FedCollab.aggregator_fn()
+
+    elif drift_recovery_method == constants.RecoveryAlgorithm.DITTO:
+        for server in server_hierarchy[-1]:  # applied only to leaf servers
+            server.strategy = strategy.Ditto.aggregator_fn()
 
     else:
         # if the drift is ended, change the strategy back to FedAvg

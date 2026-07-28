@@ -1,6 +1,9 @@
-# FairFLUID
+# FedTNT
 
-FairFLUID is a PyTorch-based simulation framework for studying federated learning under concept drift. It creates a network of clients and servers, partitions image datasets across clients, injects configurable drift into selected clients, and evaluates how different aggregation and recovery strategies respond to distribution shifts.
+FedTNT is a PyTorch-based simulation framework for studying federated learning under concept drift; `FedEx` is its
+development alias in the source code. The framework creates a network of clients and servers, partitions image datasets
+across clients, injects configurable drift into selected clients, and evaluates how different aggregation and recovery
+strategies respond to distribution shifts.
 
 The main workflow is experiment driven: configure an experiment in `main.py`, choose the drift and recovery settings, then run the simulation.
 
@@ -21,14 +24,15 @@ The project includes implementations or experiment hooks for:
 - `FedAvg`
 - `FedAU`
 - `FLUID`
-- `FedEx`
-- `FedRC`
-- `Oracle`
+- `FedTNT` (`FedEx` in the source code)
 - `RRT`
 - `FedCollab`
 - `Ditto`
 
 These methods are selected through `drift_recovery_parameters` in `main.py`.
+
+`FedRC` and `Oracle` are also implemented and selectable in the source code, but they are not the focus of the
+project's evaluations and are therefore not included in the supported-method list above.
 
 ### FedCollab
 
@@ -101,8 +105,9 @@ Datasets are loaded through `data/dataset_loader.py`.
 - MNIST
 - Fashion-MNIST
 - CIFAR-10
-- CIFAR-100
-- Tiny ImageNet 200
+
+CIFAR-100 and Tiny ImageNet 200 loading and model support are also implemented, but these datasets are not the focus
+of the project's evaluations and are therefore not included in the supported-dataset list above.
 
 By default, datasets are stored under the path configured by `constants.Paths.DATASET`, currently `datasets/`.
 

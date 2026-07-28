@@ -4,6 +4,7 @@ Description: This file contains the Ditto aggregation strategy and personalized 
 Ditto is a personalized federated learning method. The global/upload model path delegates aggregation to FedAvg, while
 each client can train a separate personalized model with proximal regularization toward the global model.
 
+Author: Anonymous
 Date: 10-06-2026
 Version: 1.0
 """

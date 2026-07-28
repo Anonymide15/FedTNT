@@ -1,6 +1,7 @@
 """
 Description: This module contains the functions to plot the performance metrics of the federated network.
 
+Author: Anonymous
 Date: 29-04-2025
 Version: 1.0
 """

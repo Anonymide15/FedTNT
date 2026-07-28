@@ -1,6 +1,7 @@
 """
 Description: This file consists the Averaging functions for FedAvg algorithm.
 
+Author: Anonymous
 Date: 19-10-2024
 Version: 1.0
 """

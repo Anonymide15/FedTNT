@@ -1,6 +1,7 @@
 """
 Description: This module defines the attributes of the concept drift.
 
+Author: Anonymous
 Date: 29-10-2024
 Version: 1.0
 """
