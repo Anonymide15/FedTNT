@@ -12,11 +12,11 @@ class Paths:
     # path to download and read the datasets
     DATASET = 'datasets/'
 
-    # path related to saved plots
-    PLOT_SAVE_PATH = './plots/saved_plots/'
+    # path related to saved plots_1
+    PLOT_SAVE_PATH = 'plots_1/saved_plots/'
 
-    # path related to saved logs
-    LOG_SAVE_PATH = './logs/saved_logs/'
+    # path related to saved logs_
+    LOG_SAVE_PATH = 'logs_/saved_logs/'
 
 
 # File extensions
@@ -37,6 +37,11 @@ class DatasetNames:
     CIFAR_10 = 'cifar-10-batches-py'
     CIFAR_100 = 'cifar-100-python'
     TINY_IMAGENET_200 = 'tiny-imagenet-200'
+
+# Supported non-IID data partitioning distributions.
+class DatasetPartitionDistribution:
+    PATHOLOGICAL = 'pathological'
+    DIRICHLET = 'dirichlet'
 
 
 class DatasetFileNames:
@@ -85,7 +90,7 @@ class DatasetFileNames:
             pass
 
 
-# Strings related to plots
+# Strings related to plots_1
 class Plots:
     NUMBER_OF_ROUNDS = 'Rounds'
     LOSS = 'Loss'
@@ -129,7 +134,7 @@ class Plots:
     CLIENT_ID = 'Client ID'
     COALITION = 'Coalition'
     CLIENT_COUNT = 'Client Count'
-    # label distribution plots for iid and non-iid client data distribution
+    # label distribution plots_1 for iid and non-iid client data distribution
     LABELS = 'Labels'
     SAMPLES_COUNT = 'Samples Count'
     LABEL_DISTRIBUTION_TITLE = 'Label Distribution per Client'
@@ -185,6 +190,7 @@ class Logs:
     SERVER_LVL_AVG_LOG = 'server_level_avg_log'
     SERVER_OVERALL_AVG_LOG = 'server_overall_avg_log'
     DRIFT_SPECS_LOG = 'drift_specs_log'
+    DRIFTED_ONLY_SPECS_LOG = 'drifted_only_specs_log'
     MODEL_DISTANCES_LOG = 'model_distances_log'
     LAYER_DISTANCES_LOG = 'layer_distances_log'
     DRIFTED_CLASS_LOG = 'drifted_class_log'
@@ -193,6 +199,7 @@ class Logs:
     SERVER_STATE_LOG = 'server_state_log'
     AGGREGATION_WEIGHTS_LOG = 'aggregation_weights_log'
     STRATEGY_CONFIG_LOG = 'strategy_config_log'
+    DATA_PARTITIONING_LOG = 'data_partitioning_log'
     FEDCOLLAB_STATE_LOG = 'fedcollab_state_log'
     DITTO_STATE_LOG = 'ditto_state_log'
     DITTO_PERSONALIZED_CLIENT_LOG = 'ditto_personalized_client_log'

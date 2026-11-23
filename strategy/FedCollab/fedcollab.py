@@ -242,7 +242,7 @@ def solve_collaboration_structure(distance_matrix, total_samples, beta, c, max_i
     :param restarts: Number of solver restarts.
     :param seed: Random seed for shuffled client visits.
     :param shuffle: Whether to visit clients in shuffled order.
-    :return: Best choice tensor, best scalar objective, and optimization logs for each restart.
+    :return: Best choice tensor, best scalar objective, and optimization logs_ for each restart.
     """
     beta = torch.as_tensor(beta, dtype=torch.float32)
     distance_matrix = torch.as_tensor(distance_matrix, dtype=torch.float32)

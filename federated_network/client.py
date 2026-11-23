@@ -44,14 +44,42 @@ class Client:
         self.auxiliary_classifier_parameters = None  # distance of the client from the server in the server hierarchy
         self.aux_trainloader = None  # dateset with random labels for training the auxiliary classifier in FedAU
         self.drift_id = None  # drift pattern ID assigned to this client (for clustering-based methods, e.g., or Oracle)
+        self.learning_rate_group_id = None
         # If not specified externally, use identical learning rates for all clients.
         self.learning_rates = {
             'default_learning_rate': 0.001,
             'drifted_client_learning_rate': 0.001,
             'non_drifted_client_learning_rate': 0.001,
+            'learning_rate_mode': 'drifted-non-drifted',
+            'client_learning_rate_groups': None,
         }
         if learning_rates:
             self.learning_rates.update(learning_rates)
+        self.learning_rates['learning_rate_mode'] = self.learning_rates.get(
+            'learning_rate_mode') or 'drifted-non-drifted'
+        learning_rate_mode = self.learning_rates['learning_rate_mode']
+        if learning_rate_mode not in ['drifted-non-drifted', 'drifted_only']:
+            raise ValueError("Unsupported learning_rate_mode: " + str(learning_rate_mode))
+        if learning_rate_mode == 'drifted_only':
+            client_learning_rate_groups = self.learning_rates['client_learning_rate_groups']
+            if not isinstance(client_learning_rate_groups, list) or not client_learning_rate_groups:
+                raise ValueError("client_learning_rate_groups must be a nonempty list in drifted_only mode.")
+
+            group_fractions = []
+            for group in client_learning_rate_groups:
+                if not isinstance(group, dict) or 'fraction' not in group or 'learning_rate' not in group:
+                    raise ValueError("Each client learning-rate group must define fraction and learning_rate.")
+
+                fraction = group['fraction']
+                learning_rate = group['learning_rate']
+                if not isinstance(fraction, (int, float)) or not 0 < fraction <= 1:
+                    raise ValueError("Each client learning-rate group fraction must be in (0, 1].")
+                if not isinstance(learning_rate, (int, float)) or learning_rate <= 0:
+                    raise ValueError("Each client learning rate must be positive.")
+                group_fractions.append(fraction)
+
+            if abs(sum(group_fractions) - 1.0) > 1e-8:
+                raise ValueError("Client learning-rate group fractions must sum to 1.0.")
         self.ditto_parameters = {
             'ditto_lambda': 0.05,
             'ditto_learning_rate': None,
@@ -182,6 +210,14 @@ class Client:
         :param _drifted_client_indices: List of client indices or client-index groups
         :return: Expected learning rate to use for fitting this client
         """
+        if self.learning_rates['learning_rate_mode'] == 'drifted_only':
+            if self.learning_rate_group_id is None:
+                raise ValueError("Client learning-rate group has not been assigned.")
+            groups = self.learning_rates['client_learning_rate_groups']
+            if self.learning_rate_group_id >= len(groups):
+                raise ValueError("Client learning-rate group ID is outside the configured groups.")
+            return groups[self.learning_rate_group_id]['learning_rate']
+
         if not _drifted_client_indices:
             return self.learning_rates['default_learning_rate']
 
@@ -192,7 +228,7 @@ class Client:
 
     def _get_fit_learning_rate(self, _client_id: int, _drifted_client_indices: List) -> float:
         """
-        Select the fitting learning rate based on configured drifted/non-drifted client rates
+        Select the fitting learning rate according to the configured learning-rate mode.
         :param _client_id: Client ID of the given client
         :param _drifted_client_indices: List of client indices or client-index groups that have experienced drift
         :return: Learning rate to use for fitting the given client

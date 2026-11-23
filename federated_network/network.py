@@ -7,6 +7,7 @@ Version: 1.0
 """
 import random
 import time
+import math
 from typing import List
 
 import constants
@@ -20,7 +21,8 @@ from federated_network.server import server_fn, model_aggregation, model_distrib
 from federated_network.utils import update_progress, link_server_hierarchy, train_client_models, \
     link_clients_to_servers, handle_drift_for_round, apply_drift_to_clients, initialize_fedcollab_state, \
     link_clients_to_servers_by_coalition, build_client_sample_counts_log, build_server_state_log, \
-    build_round_aggregation_weights_log, build_fedcollab_state_log, build_ditto_state_log
+    build_round_aggregation_weights_log, build_fedcollab_state_log, build_ditto_state_log, \
+    build_data_partitioning_log
 from log_utils.analysis_functions import compute_client_average_metrics, compute_server_average_metrics, \
     split_clients_loss_and_accuracy, convert_fedrc_metrics_to_pairs
 from log_utils.logging import write_logs, write_structured_log
@@ -32,9 +34,20 @@ from plot_utils.plotting import plot_client_performance_vs_rounds, plot_server_p
 class FederatedNetwork:
     def __init__(self, num_iid_client_instances, num_noniid_client_instances, server_tree_layout, num_training_rounds,
                  dataset_name, drift_specs, simulation_parameters, drift_recovery_parameters,
-                 learning_rates=None, client_select_fraction=0.5, minibatch_size=128, num_local_epochs=3):
+                 learning_rates=None, client_select_fraction=0.5, minibatch_size=128, num_local_epochs=3,
+                 data_partitioning_parameters=None, learning_rate_seed=None):
         # Dataset name
         self.dataset_name = dataset_name
+
+        # Store data partitioning settings while preserving the current default behavior.
+        if data_partitioning_parameters is None:
+            data_partitioning_parameters = dict(
+                noniid_partitioning_strategy=constants.DatasetPartitionDistribution.PATHOLOGICAL,
+                dirichlet_alpha=1.0,
+                dirichlet_seed=None,
+                dirichlet_min_partition_size=1,
+            )
+        self.data_partitioning_parameters = data_partitioning_parameters
 
         # Fraction of clients to be selected for each round (represented by C in originally by McMahan et al. 2017)
         self.client_select_fraction = client_select_fraction
@@ -60,8 +73,31 @@ class FederatedNetwork:
         self.trainset, self.testset = load_datasets(dataset_name)
 
         # Partition the data set into subsets for each client
-        partitioned_noniid_trainsets = split_noniid_dataset(self.trainset, self.num_client_instances)
-        partitioned_noniid_testsets = split_noniid_dataset(self.testset, self.num_client_instances)
+        # Configure partitioning distribution on the non-IID clients.
+        noniid_partitioning_strategy = self.data_partitioning_parameters.get(
+            'noniid_partitioning_strategy',
+            constants.DatasetPartitionDistribution.PATHOLOGICAL
+        )
+        dirichlet_alpha = self.data_partitioning_parameters.get('dirichlet_alpha', 1.0)
+        dirichlet_seed = self.data_partitioning_parameters.get('dirichlet_seed', None)
+        dirichlet_test_seed = dirichlet_seed + 1 if dirichlet_seed is not None else None
+        dirichlet_min_partition_size = self.data_partitioning_parameters.get('dirichlet_min_partition_size', 1)
+        partitioned_noniid_trainsets = split_noniid_dataset(
+            self.trainset,
+            self.num_client_instances,
+            noniid_partitioning_strategy,
+            dirichlet_alpha,
+            dirichlet_seed,
+            dirichlet_min_partition_size
+        )
+        partitioned_noniid_testsets = split_noniid_dataset(
+            self.testset,
+            self.num_client_instances,
+            noniid_partitioning_strategy,
+            dirichlet_alpha,
+            dirichlet_test_seed,
+            dirichlet_min_partition_size
+        )
         partitioned_iid_trainsets = split_iid_dataset(self.trainset, self.num_client_instances)
         partitioned_iid_testsets = split_iid_dataset(self.testset, self.num_client_instances)
 
@@ -136,6 +172,10 @@ class FederatedNetwork:
         # Combine all clients into a single list
         self.clients = self.noniid_clients + self.iid_clients
 
+        if learning_rates and learning_rates.get('learning_rate_mode') == 'drifted_only':
+            self._assign_client_learning_rate_groups(learning_rates['client_learning_rate_groups'],
+                                                     learning_rate_seed)
+
         # FedCollab solves the client collaboration structure before server creation. Then the server hierarchy is
         # flattened so each solved coalition can be represented by one server.
         if self.drift_recovery_parameters['recovery_method'] == constants.RecoveryAlgorithm.FEDCOLLAB:
@@ -177,6 +217,34 @@ class FederatedNetwork:
         else:
             link_clients_to_servers(self.server_hierarchy[-1], [self.noniid_clients, self.iid_clients])
 
+    def _assign_client_learning_rate_groups(self, groups, seed):
+        """
+        Assign clients to fixed learning-rate groups using deterministic group sizes.
+        :param groups: Learning-rate group definitions with fractions and rates.
+        :param seed: Seed used to shuffle client assignment order.
+        :return: None
+        """
+        client_count = len(self.clients)
+        exact_group_sizes = [group['fraction'] * client_count for group in groups]
+        group_sizes = [math.floor(size) for size in exact_group_sizes]
+        remaining_clients = client_count - sum(group_sizes)
+        remainder_order = sorted(
+            range(len(groups)),
+            key=lambda group_id: (exact_group_sizes[group_id] - group_sizes[group_id], -group_id),
+            reverse=True
+        )
+        for group_id in remainder_order[:remaining_clients]:
+            group_sizes[group_id] += 1
+
+        assignment_order = list(self.clients)
+        random.Random(0 if seed is None else seed).shuffle(assignment_order)
+
+        client_offset = 0
+        for group_id, group_size in enumerate(group_sizes):
+            for client in assignment_order[client_offset:client_offset + group_size]:
+                client.learning_rate_group_id = group_id
+            client_offset += group_size
+
     def sample_clients(self) -> List[Client]:
         """ Sample clients from the client pool and returns a list of client instances """
         if self.client_select_fraction >= 1:
@@ -190,8 +258,8 @@ class FederatedNetwork:
     def run_simulation(self, file_save_path=None, log_save_path=None) -> None:
         """
         Run the simulation for the specified number of rounds
-        :param file_save_path: Path to save the logs
-        :param log_save_path: Path to save the logs
+        :param file_save_path: Path to save the logs_
+        :param log_save_path: Path to save the logs_
         :return: None
         """
         clients_loss_and_accuracy = []  # Store the loss and accuracy of the all the clients at each round
@@ -515,6 +583,7 @@ class FederatedNetwork:
                 "client_select_fraction": self.client_select_fraction,
                 "minibatch_size": self.minibatch_size,
                 "num_local_epochs": self.num_local_epochs,
+                "data_partitioning_parameters": self.data_partitioning_parameters,
                 "simulation_parameters": self.simulation_parameters,
                 "drift_recovery_parameters": self.drift_recovery_parameters
             }
@@ -542,12 +611,35 @@ class FederatedNetwork:
                 write_logs(clients_loss_and_accuracy, file_name=log_save_path + constants.Logs.CLIENT_LOG)
 
             write_structured_log(strategy_config, file_name=log_save_path + constants.Logs.STRATEGY_CONFIG_LOG)
+            if self.clients and self.clients[0].learning_rates['learning_rate_mode'] == 'drifted_only':
+                learning_rate_groups = self.clients[0].learning_rates['client_learning_rate_groups']
+                drifted_only_specs = {
+                    'learning_rate_mode': 'drifted_only',
+                    'groups': [
+                        {
+                            'group_id': group_id,
+                            'fraction': group['fraction'],
+                            'learning_rate': group['learning_rate'],
+                            'client_ids': [
+                                client.client_id for client in self.clients
+                                if client.learning_rate_group_id == group_id
+                            ],
+                        }
+                        for group_id, group in enumerate(learning_rate_groups)
+                    ],
+                }
+                write_structured_log(drifted_only_specs,
+                                     file_name=log_save_path + constants.Logs.DRIFTED_ONLY_SPECS_LOG)
             write_structured_log(sampled_clients_in_each_round,
                                  file_name=log_save_path + constants.Logs.SAMPLED_CLIENTS_LOG)
             write_structured_log(build_client_sample_counts_log(self.clients),
-                                 file_name=log_save_path + constants.Logs.CLIENT_SAMPLE_COUNTS_LOG)
+                                  file_name=log_save_path + constants.Logs.CLIENT_SAMPLE_COUNTS_LOG)
+            write_structured_log(build_data_partitioning_log(self.clients, self.data_partitioning_parameters,
+                                                             self.num_iid_client_instances,
+                                                             self.num_noniid_client_instances),
+                                 file_name=log_save_path + constants.Logs.DATA_PARTITIONING_LOG)
             write_structured_log(server_state_in_each_round,
-                                 file_name=log_save_path + constants.Logs.SERVER_STATE_LOG)
+                                  file_name=log_save_path + constants.Logs.SERVER_STATE_LOG)
             write_structured_log(aggregation_weights_in_each_round,
                                  file_name=log_save_path + constants.Logs.AGGREGATION_WEIGHTS_LOG)
 

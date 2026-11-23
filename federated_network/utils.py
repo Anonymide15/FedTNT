@@ -9,8 +9,9 @@ import copy
 from typing import List, OrderedDict, Dict, Any
 
 import constants
+import numpy as np
 import torch
-from data.utils import get_num_classes_from_dataset
+from data.utils import get_dataset_targets, get_num_classes_from_dataset
 from drift_concepts.drift import apply_drift, Drift
 from federated_network.client import set_parameters, Client, change_client_drift_recovery_method, set_client_drift_ids
 from federated_network.server import Server, change_server_aggregation_strategy
@@ -105,6 +106,33 @@ def build_client_sample_counts_log(clients: List[Client]) -> Dict[int, int]:
     return {client.client_id: len(client.local_trainset) for client in clients}
 
 
+def build_data_partitioning_log(clients: List[Client], data_partitioning_parameters: Dict,
+                                num_iid_client_instances: int, num_noniid_client_instances: int) -> Dict:
+    """
+    Build a log describing the initial client data partitions.
+    :param clients: List of clients in the federated network.
+    :param data_partitioning_parameters: Data partitioning configuration.
+    :param num_iid_client_instances: Number of IID clients in the network.
+    :param num_noniid_client_instances: Number of non-IID clients in the network.
+    :return: Dictionary containing partition settings and per-client label counts.
+    """
+    return {
+        'partitioning_parameters': dict(data_partitioning_parameters),
+        'num_iid_client_instances': num_iid_client_instances,
+        'num_noniid_client_instances': num_noniid_client_instances,
+        'clients': {
+            client.client_id: {
+                'is_iid': client.iid,
+                'train_sample_count': len(client.local_trainset),
+                'test_sample_count': len(client.testset),
+                'train_label_counts': _get_label_counts(client.local_trainset),
+                'test_label_counts': _get_label_counts(client.testset)
+            }
+            for client in clients
+        }
+    }
+
+
 def build_server_state_log(server_hierarchy: List[List[Server]], clients: List[Client], recovery_method: str) -> Dict:
     """
     Build a structural server/client assignment log.
@@ -135,6 +163,34 @@ def build_server_state_log(server_hierarchy: List[List[Server]], clients: List[C
             for client in clients
         }
     }
+
+
+def _get_label_counts(dataset) -> Dict[int, int]:
+    """
+    Count labels in a dataset or subset.
+    :param dataset: Dataset or Subset to inspect.
+    :return: Dictionary of label counts.
+    """
+    labels = _get_dataset_or_subset_targets(dataset)
+    unique_labels, counts = np.unique(labels, return_counts=True)
+
+    return {
+        int(label): int(count)
+        for label, count in zip(unique_labels, counts)
+    }
+
+
+def _get_dataset_or_subset_targets(dataset) -> np.ndarray:
+    """
+    Extract labels from a dataset or first-level Subset.
+    :param dataset: Dataset or Subset to inspect.
+    :return: Labels as a NumPy array.
+    """
+    if hasattr(dataset, 'dataset') and hasattr(dataset, 'indices'):
+        targets = get_dataset_targets(dataset.dataset)
+        return targets[np.array(dataset.indices)]
+
+    return get_dataset_targets(dataset)
 
 
 def build_round_aggregation_weights_log(server_hierarchy: List[List[Server]], clients: List[Client],

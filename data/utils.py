@@ -122,7 +122,58 @@ def split_iid_dataset(_dataset: Dataset, _num_partitions: int) -> List[Subset]:
     return [Subset(_dataset, indices) for indices in client_indices]
 
 
-def split_noniid_dataset(dataset: Dataset, num_partitions: int) -> List[Subset]:
+def get_dataset_targets(dataset: Dataset) -> np.ndarray:
+    """
+    Returns dataset labels as a NumPy array.
+    :param dataset: Dataset object with targets or labels.
+    :return: Dataset labels as a NumPy array.
+    """
+    if hasattr(dataset, "targets"):
+        targets = dataset.targets
+    elif hasattr(dataset, "labels"):
+        targets = dataset.labels
+    elif hasattr(dataset, "_original_targets"):
+        targets = dataset._original_targets
+    else:
+        raise ValueError("Dataset does not contain targets or labels for partitioning.")
+
+    if isinstance(targets, torch.Tensor):
+        return targets.detach().cpu().numpy()
+
+    return np.array(targets)
+
+
+def split_noniid_dataset(dataset: Dataset, num_partitions: int,
+                         distribution: str = constants.DatasetPartitionDistribution.PATHOLOGICAL,
+                         dirichlet_alpha: float = 1.0, dirichlet_seed=None,
+                         dirichlet_min_partition_size: int = 1) -> List[Subset]:
+    """
+    Splits the dataset into the selected non-IID distribution.
+    :param dataset: The full dataset to split.
+    :param num_partitions: Number of clients to split the dataset into.
+    :param distribution: The type of non-IID distribution to create.
+    :param dirichlet_alpha: Concentration parameter for Dirichlet partitioning.
+    :param dirichlet_seed: Random seed for Dirichlet partitioning.
+    :param dirichlet_min_partition_size: Minimum number of samples required per partition.
+    :return: A list of torch.utils.data.Subset objects, one per client.
+    """
+    # Route non-IID partitioning to the configured distribution.
+    if distribution == constants.DatasetPartitionDistribution.PATHOLOGICAL:
+        return split_noniid_pathological(dataset, num_partitions)
+
+    if distribution == constants.DatasetPartitionDistribution.DIRICHLET:
+        return split_noniid_dirichlet(
+            dataset,
+            num_partitions,
+            dirichlet_alpha,
+            dirichlet_min_partition_size,
+            dirichlet_seed
+        )
+
+    raise ValueError(f"Unsupported non-IID partition distribution: {distribution}")
+
+
+def split_noniid_pathological(dataset: Dataset, num_partitions: int) -> List[Subset]:
     """
     Splits the dataset into non-IID partitions by first sorting by class label, then
     dividing the sorted data into disjoint chunks. Each client gets data from a limited
@@ -133,7 +184,7 @@ def split_noniid_dataset(dataset: Dataset, num_partitions: int) -> List[Subset]:
     :return: A list of torch.utils.data.Subset objects, one per client
     """
     # Extract labels
-    labels = dataset.targets.numpy() if hasattr(dataset.targets, 'numpy') else np.array(dataset.targets)
+    labels = get_dataset_targets(dataset)
     indices = np.arange(len(labels))
 
     # Sort indices by class label
@@ -158,6 +209,65 @@ def split_noniid_dataset(dataset: Dataset, num_partitions: int) -> List[Subset]:
     return partitioned_datasets
 
 
+def split_noniid_dirichlet(dataset: Dataset, num_partitions: int, alpha: float = 1.0,
+                           min_partition_size: int = 1, seed=None, max_retries: int = 100) -> List[Subset]:
+    """
+    Splits the dataset into non-IID partitions using a Dirichlet distribution.
+    :param dataset: The full dataset to split.
+    :param num_partitions: Number of clients to split the dataset into.
+    :param alpha: Concentration parameter for the Dirichlet distribution.
+    :param min_partition_size: Minimum number of samples required per partition.
+    :param seed: Random seed for reproducible partitioning.
+    :param max_retries: Maximum retry count for satisfying the minimum partition size.
+    :return: A list of torch.utils.data.Subset objects, one per client.
+    """
+    if num_partitions <= 0:
+        raise ValueError("num_partitions must be greater than 0.")
+    if alpha <= 0:
+        raise ValueError("Dirichlet alpha must be greater than 0.")
+    if min_partition_size < 0:
+        raise ValueError("min_partition_size must be greater than or equal to 0.")
+    if len(dataset) < num_partitions * min_partition_size:
+        raise ValueError("Dataset is too small for the requested minimum partition size.")
+
+    labels = get_dataset_targets(dataset)
+    indices = np.arange(len(labels))
+    unique_labels = np.unique(labels)
+    rng = np.random.default_rng(seed)
+
+    for _ in range(max_retries):
+        partition_indices = [[] for _ in range(num_partitions)]
+
+        for label in unique_labels:
+            class_indices = indices[labels == label].copy()
+            rng.shuffle(class_indices)
+
+            proportions = rng.dirichlet(alpha * np.ones(num_partitions))
+            raw_counts = proportions * len(class_indices)
+            sample_counts = np.floor(raw_counts).astype(int)
+
+            # Preserve every sample by assigning rounding leftovers to the largest fractions.
+            remainder = len(class_indices) - sample_counts.sum()
+            if remainder > 0:
+                remainder_order = np.argsort(-(raw_counts - sample_counts))[:remainder]
+                sample_counts[remainder_order] += 1
+
+            start_idx = 0
+            for partition_id, sample_count in enumerate(sample_counts):
+                end_idx = start_idx + sample_count
+                partition_indices[partition_id].extend(class_indices[start_idx:end_idx].tolist())
+                start_idx = end_idx
+
+        partition_sizes = [len(indices_per_partition) for indices_per_partition in partition_indices]
+        if all(partition_size >= min_partition_size for partition_size in partition_sizes):
+            return [Subset(dataset, indices_per_partition) for indices_per_partition in partition_indices]
+
+    raise ValueError(
+        "Unable to create Dirichlet partitions with the requested minimum partition size. "
+        "Increase alpha, lower the client count, or lower min_partition_size."
+    )
+
+
 def get_unique_labels_per_subset(dataset, subsets: List[Subset]) -> List[np.ndarray]:
     """
     Returns a list of unique class labels for each subset.
@@ -167,7 +277,7 @@ def get_unique_labels_per_subset(dataset, subsets: List[Subset]) -> List[np.ndar
     :return: A list of NumPy arrays, each containing the unique labels in the corresponding subset
     """
     # Get the full label array
-    full_targets = dataset.targets.numpy() if hasattr(dataset.targets, 'numpy') else np.array(dataset.targets)
+    full_targets = get_dataset_targets(dataset)
 
     unique_labels_list = []
     for subset in subsets:

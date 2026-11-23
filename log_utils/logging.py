@@ -17,13 +17,16 @@ def write_logs(loss_and_accuracy: List[any], file_name: str) -> None:
     """
     Plot the loss of the models (of servers or clients) against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the loss and accuracy of the models for each client or server
-    :param file_name: Name of the file to save the logs
+    :param file_name: Name of the file to save the logs_
     :return: None
     """
 
     def save_as_pkl(_loss_and_accuracy: List[any], _file_name: str) -> None:
         """Save the loss and accuracy data to a binary file"""
         _file_name = _file_name + constants.FileExtentions.PKL
+        directory = os.path.dirname(_file_name)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
 
         # Save to a binary file
         with open(_file_name, "wb") as file:
@@ -32,9 +35,12 @@ def write_logs(loss_and_accuracy: List[any], file_name: str) -> None:
     def save_as_csv(_loss_and_accuracy: List[any], _file_name: str) -> None:
         """Save the loss and accuracy data to a CSV file"""
         _file_name = _file_name + constants.FileExtentions.CSV
+        directory = os.path.dirname(_file_name)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
 
         # Save to a CSV file
-        with open(file_name, "w", newline="") as file:
+        with open(_file_name, "w", newline="") as file:
             writer = csv.writer(file)
             writer.writerows(loss_and_accuracy)
 
@@ -45,7 +51,7 @@ def write_logs(loss_and_accuracy: List[any], file_name: str) -> None:
 def read_logs(file_name: str) -> List[any]:
     """
     Read the loss and accuracy data from a binary file
-    :param file_name: Name of the file to read the logs
+    :param file_name: Name of the file to read the logs_
     :return: List of tuples containing the loss and accuracy of the models for each client or server
     """
 

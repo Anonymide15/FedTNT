@@ -113,7 +113,7 @@ def main():
     # Define simulation parameters
     simulation_parameters = dict(
         is_server_adaptability=False,  # Evaluate the adaptability of servers/clients to the data/drift distribution
-        is_evaluate_downloaded_global_model=False,  # Evaluate clients after downloading the server model before local training
+        is_evaluate_downloaded_global_model=True,  # Evaluate clients after downloading the server model before local training
         is_plot_client_data_distributions=False,  # Whether to plot the client data distributions
         client_ids_to_plot_data_distributions=[0, 1],  # Client IDs whose internal data distributions to be plotted.
         # Whether servers have test data for evaluation or the server accuracy/loss is got by averaging the client test accuracy/losses
@@ -122,6 +122,13 @@ def main():
 
     # Learning rates used by Client.fit() across all simulation runs
     learning_rates = dict(
+        # Keep the existing drifted/non-drifted behavior unless drifted_only is explicitly selected.
+        learning_rate_mode='drifted_non_drifted',  # Options: 'drifted_only', 'drifted_non_drifted'
+        # Used by the opt-in drifted_only mode; proportions should sum to 1.0.
+        client_learning_rate_groups=[
+            {'fraction': 0.5, 'learning_rate': 0.0001},
+            {'fraction': 0.5, 'learning_rate': 0.0001},
+        ],
         default_learning_rate=0.001,
         drifted_client_learning_rate=0.001,
         non_drifted_client_learning_rate=0.0001,
@@ -218,6 +225,7 @@ def main():
         client_select_fraction=1,  # Fraction of clients to be selected for each round
         drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
         learning_rates=learning_rates,  # Client fit learning-rate configuration
+        learning_rate_seed=experiment_seed,  # Seed for reproducible client learning-rate group assignment
         data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
     )
     # # Running the simulation
@@ -226,48 +234,48 @@ def main():
     #     log_save_path='logs/swap/test/saved_logs_fedavg/')
     # print('break')
 
-    # #0000000000000000000000000000000000000
-    # # Paper 1  - performance experiments
-    # #0000000000000000000000000000000000000
-    # # #00000000000000000 MNIST 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_fedavg/')
+    #0000000000000000000000000000000000000
+    # Paper 1  - performance experiments
+    #0000000000000000000000000000000000000
+    # #00000000000000000 MNIST 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/MNIST/saved_plots_fedavg/',
+        log_save_path='logs/swap/MNIST/saved_logs_fedavg/')
 
     # #00000000000000000 FedEx 00000000000000000000
     # Define drift recovery algorithm related parameters
@@ -313,544 +321,544 @@ def main():
         log_save_path='logs/swap/MNIST/saved_logs_fedex/')
     print('break!!!!')
 
-    # # # # #00000000000000000 FLUID 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=100,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_fluid/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_fluid/')
-    # print('break!!!')
-    #
-    # # # # #00000000000000000 FEDCOLLAB 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=100,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_fedcollab/')
-    #
-    # # # # #00000000000000000 DITTO 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=100,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_ditto/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_ditto/')
-    # print('MNIST done')
+    # # # #00000000000000000 FLUID 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=100,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/MNIST/saved_plots_fluid/',
+        log_save_path='logs/swap/MNIST/saved_logs_fluid/')
+    print('break!!!')
+    
+    # # # #00000000000000000 FEDCOLLAB 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=100,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/MNIST/saved_plots_fedcollab/',
+        log_save_path='logs/swap/MNIST/saved_logs_fedcollab/')
+    
+    # # # #00000000000000000 DITTO 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=100,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/MNIST/saved_plots_ditto/',
+        log_save_path='logs/swap/MNIST/saved_logs_ditto/')
+    print('MNIST done')
 
-    # # # 00000000000000000000000000000000000000000000000000000000000000
-    # # # # 0000000000000000000000000 F_MNIST 000000000000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fedavg/')
-    # print("F_MNIST-fedavg-complete!!!")
-    #
-    # # #00000000000000000 FedEx 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDEX,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha={'extractor': 0.1, 'classifier': 0.99, 'convergence_rate': 4.61, 'delay': 1},
-    #     # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    #     # 'convergence_rate'= 1.53 achieves convergence in 3 rounds, 2.3 in 2 rounds, 4.61 in 1 round
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fedex/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fedex/')
-    # print("F_MNIST-fedex-complete!!!")
-    #
-    # # # # #00000000000000000 FLUID 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fluid/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fluid/')
-    # print("F_MNIST-fluid-complete!!!")
-    #
-    # # # # #00000000000000000 FEDCOLLAB 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fedcollab/')
-    # print("F_MNIST-fedcollab-complete!!!")
-    #
-    # # # # #00000000000000000 DITTO 00000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_ditto/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_ditto/')
-    # print("F_MNIST-ditto-complete!!!")
-    #
     # # 00000000000000000000000000000000000000000000000000000000000000
-    # # 0000000000000000000000000 CIFAR-10 000000000000000000000000000
+    # # # 0000000000000000000000000 F_MNIST 000000000000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/F_MNIST/saved_plots_fedavg/',
+        log_save_path='logs/swap/F_MNIST/saved_logs_fedavg/')
+    print("F_MNIST-fedavg-complete!!!")
+    
+    # #00000000000000000 FedEx 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDEX,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha={'extractor': 0.1, 'classifier': 0.99, 'convergence_rate': 4.61, 'delay': 1},
+        # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+        # 'convergence_rate'= 1.53 achieves convergence in 3 rounds, 2.3 in 2 rounds, 4.61 in 1 round
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/F_MNIST/saved_plots_fedex/',
+        log_save_path='logs/swap/F_MNIST/saved_logs_fedex/')
+    print("F_MNIST-fedex-complete!!!")
+    
+    # # # #00000000000000000 FLUID 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/F_MNIST/saved_plots_fluid/',
+        log_save_path='logs/swap/F_MNIST/saved_logs_fluid/')
+    print("F_MNIST-fluid-complete!!!")
+    
+    # # # #00000000000000000 FEDCOLLAB 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/F_MNIST/saved_plots_fedcollab/',
+        log_save_path='logs/swap/F_MNIST/saved_logs_fedcollab/')
+    print("F_MNIST-fedcollab-complete!!!")
+    
+    # # # #00000000000000000 DITTO 00000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/F_MNIST/saved_plots_ditto/',
+        log_save_path='logs/swap/F_MNIST/saved_logs_ditto/')
+    print("F_MNIST-ditto-complete!!!")
+    
+    # 00000000000000000000000000000000000000000000000000000000000000
+    # 0000000000000000000000000 CIFAR-10 000000000000000000000000000
+    
+    # # #000000000000000000 FEDAVG 0000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/CIFAR-10/saved_plots_fedavg/',
+        log_save_path='logs/swap/CIFAR-10/saved_logs_fedavg/')
+    print("Cifar-10-fedavg-complete!!!")
+    
+    # # #000000000000000000 FEDEX 0000000000000000000
+    
+    # fedex_alpha_list = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    # for idx, _fedex_alpha in enumerate(fedex_alpha_list):
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDEX,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha={'extractor': 0.1, 'classifier': 0.99, 'convergence_rate': 4.61, 'delay': 1},
+        # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+        # 'convergence_rate'= 1.53 achieves convergence in 3 rounds, 2.3 in 2 rounds, 4.61 in 1 round
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/CIFAR-10/saved_plots_fedex/',
+        log_save_path='logs/swap/CIFAR-10/saved_logs_fedex/')
+    print("Cifar-10-fedex-complete!!!")
+    
+    #     # Running the simulation
+    #     fed_net.run_simulation(
+    #         file_save_path='plots/swap/CIFAR-10/saved_plots_fedex/alpha_' + str(idx+1) + '/',
+    #         log_save_path='logs/swap/CIFAR-10/saved_logs_fedex/alpha_' + str(idx+1) + '/')
+    
+    # 0000000000000000 FLUID 000000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+        **ditto_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/CIFAR-10/saved_plots_fluid/',
+        log_save_path='logs/swap/CIFAR-10/saved_logs_fluid/')
+    print("Cifar-10-fluid-complete!!!")
     #
-    # # # #000000000000000000 FEDAVG 0000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fedavg/')
-    # print("Cifar-10-fedavg-complete!!!")
-    #
-    # # # #000000000000000000 FEDEX 0000000000000000000
-    #
-    # # fedex_alpha_list = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
-    # # for idx, _fedex_alpha in enumerate(fedex_alpha_list):
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDEX,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.1,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha={'extractor': 0.1, 'classifier': 0.99, 'convergence_rate': 4.61, 'delay': 1},
-    #     # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    #     # 'convergence_rate'= 1.53 achieves convergence in 3 rounds, 2.3 in 2 rounds, 4.61 in 1 round
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fedex/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fedex/')
-    # print("Cifar-10-fedex-complete!!!")
-    #
-    # #     # Running the simulation
-    # #     fed_net.run_simulation(
-    # #         file_save_path='plots/swap/CIFAR-10/saved_plots_fedex/alpha_' + str(idx+1) + '/',
-    # #         log_save_path='logs/swap/CIFAR-10/saved_logs_fedex/alpha_' + str(idx+1) + '/')
-    #
-    # # 0000000000000000 FLUID 000000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    #     **ditto_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fluid/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fluid/')
-    # print("Cifar-10-fluid-complete!!!")
-    # #
-    # # # #000000000000000000 FEDCOLLAB 0000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    #     data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fedcollab/')
-    # print("Cifar-10-fedcollab-complete!!!")
-    #
-    # # # #000000000000000000 DITTO 0000000000000000000
-    # # Define drift recovery algorithm related parameters
-    # drift_recovery_parameters = dict(
-    #     recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
-    #     base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
-    #     # Aggregation algorithm used outside the drift period
-    #     fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
-    #     fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
-    #     # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
-    #     #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
-    #     #   - '+1' -> for the non-drift affected client group
-    #     cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
-    #     fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
-    #     **fedcollab_parameters,
-    # )
-    #
-    # # Create a federated network
-    # fed_net = FederatedNetwork(
-    #     num_iid_client_instances=20,  # Number of IID clients in the federated network
-    #     # num_iid_client_instances=100,  # Suggested at FLTA
-    #     num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
-    #     server_tree_layout=[1],
-    #     # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-    #     # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
-    #     num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
-    #     dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
-    #     drift_specs=drift_specifications,  # Drift specifications
-    #     simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
-    #     client_select_fraction=1,  # Fraction of clients to be selected for each round
-    #     drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
-    #     learning_rates=learning_rates,  # Client fit learning-rate configuration
-    # )
-    #
-    # # Running the simulation
-    # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_ditto/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_ditto/')
-    # print("Cifar-10-ditto-complete!!!")
+    # # #000000000000000000 FEDCOLLAB 0000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+        data_partitioning_parameters=data_partitioning_parameters,  # Data partitioning configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/CIFAR-10/saved_plots_fedcollab/',
+        log_save_path='logs/swap/CIFAR-10/saved_logs_fedcollab/')
+    print("Cifar-10-fedcollab-complete!!!")
+    
+    # # #000000000000000000 DITTO 0000000000000000000
+    # Define drift recovery algorithm related parameters
+    drift_recovery_parameters = dict(
+        recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
+        base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
+        # Aggregation algorithm used outside the drift period
+        fedau_alpha=0.9,  # EMA weight (alpha) parameter for the FedAU algorithm
+        fedrc_cluster_count=3,  # Number of clusters (K) for the FedRC algorithm
+        # Number of clusters (K) for the Oracle (multi-global-model-based) algorithm
+        #   - drift_specifications['drift_group_proportions'][0] -> number of drift affected client groups
+        #   - '+1' -> for the non-drift affected client group
+        cluster_count=len(drift_specifications['drift_group_proportions'][0]) + 1,
+        fedex_alpha=0.9,  # EMA weight (alpha) parameter for the FedEx algorithm
+        **fedcollab_parameters,
+    )
+    
+    # Create a federated network
+    fed_net = FederatedNetwork(
+        num_iid_client_instances=20,  # Number of IID clients in the federated network
+        # num_iid_client_instances=100,  # Suggested at FLTA
+        num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
+        server_tree_layout=[1],
+        # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
+        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
+        num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
+        dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
+        drift_specs=drift_specifications,  # Drift specifications
+        simulation_parameters=simulation_parameters,  # Parameters specifying the simulation scenarios
+        client_select_fraction=1,  # Fraction of clients to be selected for each round
+        drift_recovery_parameters=drift_recovery_parameters,  # Drift recovery algorithm related parameters
+        learning_rates=learning_rates,  # Client fit learning-rate configuration
+    )
+    
+    # Running the simulation
+    fed_net.run_simulation(
+        file_save_path='plots/swap/CIFAR-10/saved_plots_ditto/',
+        log_save_path='logs/swap/CIFAR-10/saved_logs_ditto/')
+    print("Cifar-10-ditto-complete!!!")
 
     # # # # # 00000000000000000000000000000000000000000000000000000000000000
     # # # # 0000000000000000000000000 CIFAR-100 000000000000000000000000000
