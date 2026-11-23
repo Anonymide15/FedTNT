@@ -140,16 +140,22 @@ By default, datasets are stored under the path configured by `constants.Paths.DA
 Create and activate a Python environment, then install the core dependencies:
 
 ```bash
-pip install scipy==1.14.1 matplotlib==3.9.2 torch==2.9.1 torchvision==0.20.0
+pip install scipy==1.14.1 matplotlib==3.9.2 torch==2.9.1 torchvision==0.24.1
 ```
 
-On Linux, plotting support may also require:
+For CPU-only use, install the matching CPU wheels from the PyTorch index:
+
+```bash
+pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cpu
+```
+
+On Linux, optional Tk-based interactive plotting may require:
 
 ```bash
 apt-get install -y libx11-dev python3-tk tk-dev
 ```
 
-Several modules currently use `torch.device("cuda")` directly. Use a CUDA-capable PyTorch environment, or update the device selection in the code before running on CPU.
+The project uses Matplotlib's non-interactive `Agg` backend by default, so Tk packages are not needed for the standard plotting flow. Model and client code use CUDA when available and fall back to CPU otherwise. CPU execution is supported, though training may be slower.
 
 ## Running an Experiment
 
