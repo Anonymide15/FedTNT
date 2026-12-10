@@ -554,7 +554,7 @@ def split_to_extractor_and_classifier(_model: nn.Module, _model_params: OrderedD
 def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset: DataLoader,
                            _server_model_params: OrderedDict, _drifted_client_indices: List[int], _client_id,
                            drift_recovery_method, _epochs: int, _mini_batch_size: int,
-                           _dataset_name: str) -> OrderedDict:
+                           _dataset_name: str, learning_rate: float = 0.001) -> OrderedDict:
     """
     Performs clients dei training operations of the FedAU algorithm, following [2]. 
     This includes training the (1) learning module and (2) auxiliary module
@@ -575,10 +575,10 @@ def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset
     :return: None
     """
     if drift_recovery_method == constants.RecoveryAlgorithm.FEDEX:
-        train(_model, _dataset, _epochs=_epochs)
+        train(_model, _dataset, _epochs=_epochs, lr=learning_rate)
     else:
         # FedAU: Learning module training
-        learning_model_train(_model, _dataset, _server_model_params, _epochs=_epochs)
+        learning_model_train(_model, _dataset, _server_model_params, _epochs=_epochs, learning_rate=learning_rate)
 
     # Normalize drifted client IDs to a set of integers for both synchronous and asynchronous cases
     drifted_client_ids = set(
@@ -590,13 +590,13 @@ def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset
     # FedAU: Auxiliary module training, only for drifted clients #TODO: implement: drift detection/trusted clients
     if _client_id in drifted_client_ids:
         return auxiliary_model_train(_model, _aux_dataset, _server_model_params, _epochs=_epochs,
-                                     _batch_size=_mini_batch_size, _dataset_name=_dataset_name)
+                                     _batch_size=_mini_batch_size, _dataset_name=_dataset_name, learning_rate=learning_rate)
 
     return None
 
 
 def learning_model_train(_model: nn.Module, _dataset: DataLoader, _server_model_params: OrderedDict,
-                         _epochs: int) -> None:
+                         _epochs: int, learning_rate: float = 0.001) -> None:
     """
     Trains the learning model (client side), following [2].
     :param _model: Core learning model
@@ -609,11 +609,12 @@ def learning_model_train(_model: nn.Module, _dataset: DataLoader, _server_model_
     if _server_model_params is not None:
         set_parameters(_model, _server_model_params)  # apply server weights
 
-    train(_model, _dataset, _epochs)  # regular training step for learning module
+    train(_model, _dataset, _epochs, lr=learning_rate)  # regular training step for learning module
 
 
 def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_model_params: OrderedDict, _epochs: int,
-                          _batch_size: int, _dataset_name: str, _verbose: bool = False, ) -> OrderedDict:
+                          _batch_size: int, _dataset_name: str, _verbose: bool = False,
+                          learning_rate: float = 0.001) -> OrderedDict:
     """
     Trains the auxiliary model (client side), following [2].
     Then the classifier parameters of the auxiliary model are extracted and assigned to the
@@ -659,7 +660,7 @@ def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_m
         raise ValueError(f"Unsupported model type for auxiliary model training: {model_type}")
 
     # Train the auxiliary model using auxiliary data; drifted samples are re-labeled using random labels
-    train(aux_model, _aux_dataset, _epochs=_epochs, verbose=_verbose)
+    train(aux_model, _aux_dataset, _epochs=_epochs, verbose=_verbose, lr=learning_rate)
 
     # get the classifier of the auxiliary module
     _, _auxiliary_classifier_params = split_to_extractor_and_classifier(aux_model, None, _dataset_name)

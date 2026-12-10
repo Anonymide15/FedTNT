@@ -372,85 +372,28 @@ def model_distribution_fedex(servers: List[Server], all_clients: List[Client], d
     level, for all rounds
     """
 
-    def exponential_decay(t: int, k: float, delta_0: float = 0.99, T_d: int = 1):
-        """
-        Exponential saturation function to gradually increase the FedEx_alpha: classifier EMA weight, to converge close
-        to 0.99 (starting from 0.01) over time. The function is defined as:
-        f(t) = 1 - Δ0 * exp(-k * (t-T_d)) --- (1)
-        Δ0 : initial gap to the asymptotic (saturation) value (≈ 0.99)
-        k : convergence (growth) rate
-        T_d : delay before the start of convergence (e.g., T_d=1 means the convergence starts after 1 round)
-        :param t: time step for convergence
-        :param k: convergence (growth) rate (1.53 achieves convergence in 3 rounds, 2.3 in 2 rounds, 4.61 in 1 round)
-        :param delta_0: offset for the initial value at t=0 (1-0.99 = 0.01)
-        :param T_d: delay before the start of convergence
-        returns the value of the function at time t
-        """
-        t_delayed = max(0, t - T_d)  # Ensure that the function starts at t=0 and remains constant until T_d
-        return 1 - delta_0 * math.exp(-k * t_delayed)
+    onsets = [int(step) for step in drift.drift_step_rounds[:-1] if step <= round]
+    current_onset = max(onsets) if onsets and round < drift.drift_end_round else None
 
-    for client in all_clients:  # TODO: here fedex is done to all cleints and not only drifted clients
-        # Get the server to which the client is connected
+    def flatten_ids(groups):
+        for item in groups:
+            if isinstance(item, (list, tuple, set)):
+                yield from flatten_ids(item)
+            else:
+                yield int(item)
+
+    drifted_clients = set(flatten_ids(drift.drifted_client_indices))
+    for client in all_clients:
         server = servers[client.parent_server_id]
-        # get the extractor of the server model
         server_extractor, server_classifier = split_to_extractor_and_classifier(server.model, None, dataset_name)
+        set_parameters_ema(client.model, server_extractor, 0.0, False)
 
-        if server.fedex_alpha is not None and not client.client_id in drift.drifted_client_indices[
-            0]:  # if FedEx is used with EMA
-            # non-drifted clients
-            set_parameters_ema(client.model, server_extractor, server.fedex_alpha['extractor'], False)
-        else:  # drifted clients: Load the composite unlearning model ({E, W_hat}) to the server model
-            # set_parameters(client.model, server.model.state_dict(), False)
-            set_parameters_ema(client.model, server_extractor, server.fedex_alpha['extractor'], False)
+        if client.client_id in drifted_clients and current_onset is not None:
+            params = server.fedex_alpha
+            elapsed = max(0, round - current_onset - params['delay'])
+            beta = 1.0 - params['classifier'] * math.exp(-params['convergence_rate'] * elapsed)
+            set_parameters_ema(client.model, server_classifier, beta, False)
 
-            if dataset_name in [constants.DatasetNames.MNIST, constants.DatasetNames.F_MNIST]:
-                if round > 39:
-                    alpha_classifier = server.fedex_alpha['classifier']
-                    if (round > 39 and round < 42) or (round > 59 and round < 62) or (round > 69 and round < 72):
-                        if (round > 39 and round < 42):
-                            t = round - 40
-                        elif (round > 59 and round < 62):
-                            t = round - 60
-                        elif (round > 69 and round < 72):
-                            t = round - 70
-
-                        alpha_classifier = exponential_decay(t, k=server.fedex_alpha['convergence_rate'],
-                                                             delta_0=server.fedex_alpha['classifier'],
-                                                             T_d=server.fedex_alpha['delay'])
-                    print(alpha_classifier)
-                    set_parameters_ema(client.model, server_classifier, alpha_classifier, False)
-            elif dataset_name in [constants.DatasetNames.CIFAR_10]:
-                if round > 79:
-                    alpha_classifier = server.fedex_alpha['classifier']
-                    if (round > 79 and round < 82) or (round > 119 and round < 122) or (round > 139 and round < 142):
-                        if (round > 79 and round < 82):
-                            t = round - 80
-                        elif (round > 119 and round < 122):
-                            t = round - 120
-                        elif (round > 139 and round < 142):
-                            t = round - 140
-
-                        alpha_classifier = exponential_decay(t, k=server.fedex_alpha['convergence_rate'],
-                                                             delta_0=server.fedex_alpha['classifier'],
-                                                             T_d=server.fedex_alpha['delay'])
-                    print(alpha_classifier)
-                    set_parameters_ema(client.model, server_classifier, alpha_classifier, False)
-            elif dataset_name in [constants.DatasetNames.CIFAR_100]:
-                if round > 119:
-                    alpha_classifier = server.fedex_alpha['classifier']
-                    if (round > 119 and round < 122) or (round > 179 and round < 182) or (round > 209 and round < 212):
-                        if (round > 119 and round < 122):
-                            t = round - 120
-                        elif (round > 179 and round < 182):
-                            t = round - 180
-                        elif (round > 209 and round < 212):
-                            t = round - 210
-
-                        alpha_classifier = exponential_decay(t, k=server.fedex_alpha['convergence_rate'],
-                                                             delta_0=server.fedex_alpha['classifier'],
-                                                             T_d=server.fedex_alpha['delay'])
-                    print(alpha_classifier)
-                    set_parameters_ema(client.model, server_classifier, alpha_classifier, False)
 
 
 

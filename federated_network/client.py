@@ -339,7 +339,8 @@ class Client:
                                                                               drift_recovery_method,
                                                                               _epochs=self.epochs,
                                                                               _mini_batch_size=self.mini_batch_size,
-                                                                              _dataset_name=_dataset_name)
+                                                                              _dataset_name=_dataset_name,
+                                                                               learning_rate=_learning_rate)
 
     def evaluate(self):
         """ Evaluate the client model on the validation data and return the loss and accuracy """
