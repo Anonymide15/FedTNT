@@ -109,7 +109,7 @@ Datasets are loaded through `data/dataset_loader.py`.
 CIFAR-100 and Tiny ImageNet 200 loading and model support are also implemented, but these datasets are not the focus
 of the project's evaluations and are therefore not included in the supported-dataset list above.
 
-By default, datasets are stored under the path configured by `constants.Paths.DATASET`, currently `datasets/`.
+By default, datasets are stored under `~/FedTNT/datasets`, configured through `constants.Paths.DATASET`.
 
 ## Project Structure
 
@@ -168,7 +168,49 @@ The project uses Matplotlib's non-interactive `Agg` backend by default, so Tk pa
 python main.py
 ```
 
-The default active configuration in `main.py` is set up around an MNIST federated-learning experiment with label-swapping drift.
+The default active configuration in `main.py` runs the MNIST component ablation with label-swapping drift.
+
+## Storage Locations
+
+Storage paths default to the current user's home directory; no author-specific path is required:
+
+| Content | Default | Environment override | Command-line override |
+| --- | --- | --- | --- |
+| Logs | `~/FedTNT/logs` | `FEDTNT_LOG_ROOT` | `--logs-root` |
+| Plots | `~/FedTNT/plots` | `FEDTNT_PLOT_ROOT` | `--plots-root` |
+| Datasets | `~/FedTNT/datasets` | `FEDTNT_DATA_ROOT` | `--data-root` |
+
+Set `FEDTNT_HOME` to change the common parent directory. A specific environment override takes precedence over
+`FEDTNT_HOME`; a command-line override takes precedence over both. Paths may be absolute, relative to the working
+directory, or start with `~`.
+
+For example, to keep storage inside your checkout:
+
+```bash
+python main.py --logs-root ./logs --plots-root ./plots --data-root ./datasets
+```
+
+The notebooks use the same environment variables and contain optional root settings in their first code cell.
+Their log paths retain the existing scenario, seed, dataset, and method subdirectories below the selected log root.
+Existing output writers create their output directories as needed. Reading or analyzing existing logs still requires
+the corresponding input files.
+
+### Historical Review Runs
+
+`--scenario-a-review` reruns an experiment using a saved configuration from an earlier run. For example, with
+Scenario A-a, seed 42, MNIST, and FedTNT (`fedex`), the selected log root must contain:
+
+```text
+scenario_a_a/swap_seed42_pre_agg/MNIST/
+├── backup/saved_logs_fedex/
+│   ├── client_log.pkl
+│   └── strategy_config_log.pkl
+└── saved_logs_fedex/
+```
+
+Point `--logs-root` or `FEDTNT_LOG_ROOT` to a directory containing those saved inputs. Changing the storage root
+does not create historical results or configurations. Fresh experiments configured in `main.py` generate new logs
+without using this historical review mode.
 
 ## Key Configuration Areas
 
@@ -183,8 +225,8 @@ The default active configuration in `main.py` is set up around an MNIST federate
 
 Simulation outputs are written to the paths passed into `run_simulation()`:
 
-- Plots are saved under the configured `plots/...` directory.
-- Logs are saved under the configured `logs/...` directory.
+- Plots are saved below the configured plot root (default `~/FedTNT/plots`).
+- Logs are saved below the configured log root (default `~/FedTNT/logs`).
 
 The exact location depends on the active experiment block in `main.py`.
 

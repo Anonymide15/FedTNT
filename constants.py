@@ -7,16 +7,19 @@ Version: 1.0
 """
 
 
+from utils import data_path, logs_path, plots_path
+
+
 # Directory paths related to datasets
 class Paths:
     # path to download and read the datasets
-    DATASET = 'datasets/'
+    DATASET = data_path('')
 
     # path related to saved plots_1
-    PLOT_SAVE_PATH = 'plots_1/saved_plots/'
+    PLOT_SAVE_PATH = plots_path('saved_plots/')
 
     # path related to saved logs_
-    LOG_SAVE_PATH = 'logs_/saved_logs/'
+    LOG_SAVE_PATH = logs_path('saved_logs/')
 
 
 # File extensions

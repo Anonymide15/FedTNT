@@ -17,6 +17,7 @@ import numpy as np
 import torch
 from log_utils.analysis_functions import score_mnist_sensitivity, write_mnist_sensitivity_summary, compare_mnist_reference_runs
 from log_utils.logging import write_structured_log, write_experiment_readme
+from utils import configure_storage_roots, data_path, expand_path, logs_path, plots_path
 
 # Prevents the error on CUDA device-side assertion failure, which are likely triggered by invalid tensor operations
 # (e.g., NaN, Inf, or out-of-bounds values) during loss computation in the training loop.
@@ -38,6 +39,12 @@ def seed_everything(seed: int = 42):
 
 def main():
     parser = argparse.ArgumentParser(description='FedTNT experiments')
+    parser.add_argument('--logs-root', default=None,
+                        help='Log root; overrides FEDTNT_LOG_ROOT (default: ~/FedTNT/logs).')
+    parser.add_argument('--plots-root', default=None,
+                        help='Plot root; overrides FEDTNT_PLOT_ROOT (default: ~/FedTNT/plots).')
+    parser.add_argument('--data-root', default=None,
+                        help='Dataset root; overrides FEDTNT_DATA_ROOT (default: ~/FedTNT/datasets).')
     parser.add_argument('--scenario-a-review', action='store_true', help='Run one Scenario A review experiment.')
     parser.add_argument('--review-scenario', choices=['a', 'b', 'c', 'd'], default='a')
     parser.add_argument('--review-assignment', choices=['a', 'b'])
@@ -64,7 +71,7 @@ def main():
                         help='Training seed for a matched reviewer pilot.')
     parser.add_argument('--pilot-dataset', choices=['MNIST', 'F_MNIST', 'CIFAR-10'], default='MNIST',
                         help='Dataset for a matched reviewer pilot.')
-    parser.add_argument('--pilot-run-root', default='logs/swap/MNIST/saved_logs_fedex/reviewer_pilots/',
+    parser.add_argument('--pilot-run-root', default=None,
                         help='Output root for matched reviewer pilot points.')
     parser.add_argument('--sensitivity-seeds', nargs='+', type=int, default=[7],
                         help='Tuning seeds; default 7 is separate from the ablation/evaluation seed 42.')
@@ -77,6 +84,12 @@ def main():
     parser.add_argument('--sensitivity-reference-check', action='store_true',
                         help='Verify sensitivity point 0 using the ablation data and seed; not a tuning run.')
     args = parser.parse_args()
+    configure_storage_roots(logs=args.logs_root, plots=args.plots_root, datasets=args.data_root)
+    constants.Paths.DATASET = data_path('')
+    constants.Paths.LOG_SAVE_PATH = logs_path('saved_logs/')
+    constants.Paths.PLOT_SAVE_PATH = plots_path('saved_plots/')
+    args.pilot_run_root = (expand_path(args.pilot_run_root) if args.pilot_run_root
+                           else logs_path('swap/MNIST/saved_logs_fedex/reviewer_pilots/'))
     if args.fluid_post_drift_check and args.mnist_sensitivity:
         parser.error('--fluid-post-drift-check cannot be combined with --mnist-sensitivity.')
     if args.sensitivity_reference_check and (not args.mnist_sensitivity or
@@ -270,7 +283,7 @@ def main():
     if args.scenario_a_review:
         if not all([args.review_assignment, args.review_dataset, args.review_method]):
             parser.error('Scenario A requires --review-assignment, --review-dataset and --review-method.')
-        paper_logs = '/home/anonymous/anonymous_repo/fedtnt-ieee-access/logs'
+        paper_logs = logs_path()
         if args.review_scenario != 'a' and (args.review_dataset != 'MNIST' or args.review_seed != 42):
             parser.error('Scenario B-D review runs use the existing seed-42 MNIST configuration.')
         if args.review_scenario in ['c', 'd'] and args.review_assignment != 'a':
@@ -414,8 +427,8 @@ def main():
             drift_specs=fluid_drift_specs, simulation_parameters=fluid_simulation_parameters,
             drift_recovery_parameters=fluid_recovery, learning_rate_seed=experiment_seed,
         )
-        fluid_log_path = 'logs/swap/MNIST/saved_logs_fluid/final_onset_end_seed42/'
-        fluid_plot_path = 'plots/swap/MNIST/saved_plots_fluid/final_onset_end_seed42/'
+        fluid_log_path = logs_path('swap/MNIST/saved_logs_fluid/final_onset_end_seed42/')
+        fluid_plot_path = plots_path('swap/MNIST/saved_plots_fluid/final_onset_end_seed42/')
         fluid_details = dict(
             design='MNIST FLUID: drift onsets 40, 60, 70; final onset and RRT transition at round 70; train through round 99.',
             seed=experiment_seed, evaluation_stage='post-local',
@@ -449,7 +462,7 @@ def main():
         if drift_specifications['drift_step_rounds'] != [0.4, 0.6, 0.7, 1]:
             parser.error('MNIST sensitivity requires drift at rounds 40, 60, and 70.')
 
-        output_path = ('logs/swap/MNIST/saved_logs_fedex/sensitivity/'
+        output_path = (logs_path('swap/MNIST/saved_logs_fedex/sensitivity/')
                        + args.sensitivity_alpha_target + '/')
         tuning_partitioning = dict(data_partitioning_parameters,
                                    validation_fraction=0.1, validation_seed=2026)
@@ -520,7 +533,7 @@ def main():
                 write_experiment_readme(run_path, run_configuration, run_details, 'completed')
                 if args.sensitivity_reference_check:
                     comparison = compare_mnist_reference_runs(
-                        run_path, 'logs/swap/MNIST/saved_logs_fedex/ablation/full/')
+                        run_path, logs_path('swap/MNIST/saved_logs_fedex/ablation/full/'))
                     write_structured_log(comparison, output_path + 'reference_comparison')
                     print('Reference comparison: ' + str(comparison))
                     del fed_net
@@ -547,7 +560,7 @@ def main():
         if drift_specifications['drift_step_rounds'] != [0.4, 0.6, 0.7, 1]:
             raise ValueError('MNIST ablation requires drift_step_rounds=[0.4, 0.6, 0.7, 1].')
 
-        ablation_path = 'logs/swap/MNIST/saved_logs_fedex/ablation/'
+        ablation_path = logs_path('swap/MNIST/saved_logs_fedex/ablation/')
         ablation_details = dict(
             arms=list(fedex_ablation_arms), seed=experiment_seed, manuscript_reference=reference,
             data='60,000 MNIST training samples / 10,000 test samples',
@@ -638,8 +651,8 @@ def main():
     )
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/test/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/test/saved_logs_fedavg/')
+    #     file_save_path=plots_path('swap/test/saved_plots_fedavg/'),
+    #     log_save_path=logs_path('swap/test/saved_logs_fedavg/'))
     # print('break')
 
     # #0000000000000000000000000000000000000
@@ -682,8 +695,8 @@ def main():
     
     # Running the simulation
     fed_net.run_simulation(
-        file_save_path='plots/swap/MNIST/saved_plots_fedavg/',
-        log_save_path='logs/swap/MNIST/saved_logs_fedavg/')
+        file_save_path=plots_path('swap/MNIST/saved_plots_fedavg/'),
+        log_save_path=logs_path('swap/MNIST/saved_logs_fedavg/'))
 
     # #00000000000000000 FedEx 00000000000000000000
     # Define drift recovery algorithm related parameters
@@ -725,8 +738,8 @@ def main():
 
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_fedex/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_fedex/')
+    #     file_save_path=plots_path('swap/MNIST/saved_plots_fedex/'),
+    #     log_save_path=logs_path('swap/MNIST/saved_logs_fedex/'))
     # print('break!!!!')
 
     # # # # #00000000000000000 FLUID 00000000000000000000
@@ -766,8 +779,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_fluid/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_fluid/')
+    #     file_save_path=plots_path('swap/MNIST/saved_plots_fluid/'),
+    #     log_save_path=logs_path('swap/MNIST/saved_logs_fluid/'))
     # print('break!!!')
     #
     # # # # #00000000000000000 FEDCOLLAB 00000000000000000000
@@ -806,8 +819,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_fedcollab/')
+    #     file_save_path=plots_path('swap/MNIST/saved_plots_fedcollab/'),
+    #     log_save_path=logs_path('swap/MNIST/saved_logs_fedcollab/'))
     #
     # # # # #00000000000000000 DITTO 00000000000000000000
     # # Define drift recovery algorithm related parameters
@@ -844,8 +857,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/MNIST/saved_plots_ditto/',
-    #     log_save_path='logs/swap/MNIST/saved_logs_ditto/')
+    #     file_save_path=plots_path('swap/MNIST/saved_plots_ditto/'),
+    #     log_save_path=logs_path('swap/MNIST/saved_logs_ditto/'))
     # print('MNIST done')
 
     # # # 00000000000000000000000000000000000000000000000000000000000000
@@ -886,8 +899,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fedavg/')
+    #     file_save_path=plots_path('swap/F_MNIST/saved_plots_fedavg/'),
+    #     log_save_path=logs_path('swap/F_MNIST/saved_logs_fedavg/'))
     # print("F_MNIST-fedavg-complete!!!")
     #
     # # #00000000000000000 FedEx 00000000000000000000
@@ -929,8 +942,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fedex/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fedex/')
+    #     file_save_path=plots_path('swap/F_MNIST/saved_plots_fedex/'),
+    #     log_save_path=logs_path('swap/F_MNIST/saved_logs_fedex/'))
     # print("F_MNIST-fedex-complete!!!")
     #
     # # # # #00000000000000000 FLUID 00000000000000000000
@@ -970,8 +983,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fluid/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fluid/')
+    #     file_save_path=plots_path('swap/F_MNIST/saved_plots_fluid/'),
+    #     log_save_path=logs_path('swap/F_MNIST/saved_logs_fluid/'))
     # print("F_MNIST-fluid-complete!!!")
     #
     # # # # #00000000000000000 FEDCOLLAB 00000000000000000000
@@ -1010,8 +1023,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_fedcollab/')
+    #     file_save_path=plots_path('swap/F_MNIST/saved_plots_fedcollab/'),
+    #     log_save_path=logs_path('swap/F_MNIST/saved_logs_fedcollab/'))
     # print("F_MNIST-fedcollab-complete!!!")
     #
     # # # # #00000000000000000 DITTO 00000000000000000000
@@ -1049,8 +1062,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/F_MNIST/saved_plots_ditto/',
-    #     log_save_path='logs/swap/F_MNIST/saved_logs_ditto/')
+    #     file_save_path=plots_path('swap/F_MNIST/saved_plots_ditto/'),
+    #     log_save_path=logs_path('swap/F_MNIST/saved_logs_ditto/'))
     # print("F_MNIST-ditto-complete!!!")
     #
     # # 00000000000000000000000000000000000000000000000000000000000000
@@ -1093,8 +1106,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fedavg/')
+    #     file_save_path=plots_path('swap/CIFAR-10/saved_plots_fedavg/'),
+    #     log_save_path=logs_path('swap/CIFAR-10/saved_logs_fedavg/'))
     # print("Cifar-10-fedavg-complete!!!")
     #
     # # # #000000000000000000 FEDEX 0000000000000000000
@@ -1139,14 +1152,14 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fedex/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fedex/')
+    #     file_save_path=plots_path('swap/CIFAR-10/saved_plots_fedex/'),
+    #     log_save_path=logs_path('swap/CIFAR-10/saved_logs_fedex/'))
     # print("Cifar-10-fedex-complete!!!")
     #
     # #     # Running the simulation
     # #     fed_net.run_simulation(
-    # #         file_save_path='plots/swap/CIFAR-10/saved_plots_fedex/alpha_' + str(idx+1) + '/',
-    # #         log_save_path='logs/swap/CIFAR-10/saved_logs_fedex/alpha_' + str(idx+1) + '/')
+    # #         file_save_path=plots_path('swap/CIFAR-10/saved_plots_fedex/alpha_') + str(idx+1) + '/',
+    # #         log_save_path=logs_path('swap/CIFAR-10/saved_logs_fedex/alpha_') + str(idx+1) + '/')
     #
     # # 0000000000000000 FLUID 000000000000000000000
     # # Define drift recovery algorithm related parameters
@@ -1185,8 +1198,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fluid/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fluid/')
+    #     file_save_path=plots_path('swap/CIFAR-10/saved_plots_fluid/'),
+    #     log_save_path=logs_path('swap/CIFAR-10/saved_logs_fluid/'))
     # print("Cifar-10-fluid-complete!!!")
     # #
     # # # #000000000000000000 FEDCOLLAB 0000000000000000000
@@ -1225,8 +1238,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_fedcollab/')
+    #     file_save_path=plots_path('swap/CIFAR-10/saved_plots_fedcollab/'),
+    #     log_save_path=logs_path('swap/CIFAR-10/saved_logs_fedcollab/'))
     # print("Cifar-10-fedcollab-complete!!!")
     #
     # # # #000000000000000000 DITTO 0000000000000000000
@@ -1264,8 +1277,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-10/saved_plots_ditto/',
-    #     log_save_path='logs/swap/CIFAR-10/saved_logs_ditto/')
+    #     file_save_path=plots_path('swap/CIFAR-10/saved_plots_ditto/'),
+    #     log_save_path=logs_path('swap/CIFAR-10/saved_logs_ditto/'))
     # print("Cifar-10-ditto-complete!!!")
 
     # # # # # 00000000000000000000000000000000000000000000000000000000000000
@@ -1368,8 +1381,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-100/saved_plots_fedavg/',
-    #     log_save_path='logs/swap/CIFAR-100/saved_logs_fedavg/')
+    #     file_save_path=plots_path('swap/CIFAR-100/saved_plots_fedavg/'),
+    #     log_save_path=logs_path('swap/CIFAR-100/saved_logs_fedavg/'))
     # print("Cifar-100-fedavg-complete!!!")
     #
     # # 0000000000000000000 FedEx 000000000000000000
@@ -1411,8 +1424,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-100/saved_plots_fedex/',
-    #     log_save_path='logs/swap/CIFAR-100/saved_logs_fedex/')
+    #     file_save_path=plots_path('swap/CIFAR-100/saved_plots_fedex/'),
+    #     log_save_path=logs_path('swap/CIFAR-100/saved_logs_fedex/'))
     # print("Cifar-100-fedex-complete!!!")
     #
     # # 00000000000000000000 FLUID 00000000000000000
@@ -1452,8 +1465,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-100/saved_plots_fluid/',
-    #     log_save_path='logs/swap/CIFAR-100/saved_logs_fluid/')
+    #     file_save_path=plots_path('swap/CIFAR-100/saved_plots_fluid/'),
+    #     log_save_path=logs_path('swap/CIFAR-100/saved_logs_fluid/'))
     # print("Cifar-100-fluid-complete!!!")
     # #
     # # 00000000000000000000 FedCollab 00000000000000000
@@ -1492,8 +1505,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-100/saved_plots_fedcollab/',
-    #     log_save_path='logs/swap/CIFAR-100/saved_logs_fedcollab/')
+    #     file_save_path=plots_path('swap/CIFAR-100/saved_plots_fedcollab/'),
+    #     log_save_path=logs_path('swap/CIFAR-100/saved_logs_fedcollab/'))
     # print("Cifar-100-fedcollab-complete!!!")
     #
     # # 00000000000000000000 DITTO 00000000000000000
@@ -1531,8 +1544,8 @@ def main():
     #
     # # Running the simulation
     # fed_net.run_simulation(
-    #     file_save_path='plots/swap/CIFAR-100/saved_plots_ditto/',
-    #     log_save_path='logs/swap/CIFAR-100/saved_logs_ditto/')
+    #     file_save_path=plots_path('swap/CIFAR-100/saved_plots_ditto/'),
+    #     log_save_path=logs_path('swap/CIFAR-100/saved_logs_ditto/'))
     # print("Cifar-100-ditto-complete!!!")
 
     # # # # 00000000000000000000000000000000000000000000000000000000000000
@@ -1641,8 +1654,8 @@ def main():
     #
     # # # Running the simulation
     # # fed_net.run_simulation(
-    # #     file_save_path='plots/swap/Tiny/saved_plots_fedavg/',
-    # #     log_save_path='logs/swap/Tiny/saved_logs_fedavg/')
+    # #     file_save_path=plots_path('swap/Tiny/saved_plots_fedavg/'),
+    # #     log_save_path=logs_path('swap/Tiny/saved_logs_fedavg/'))
     # # print("Tiny-fedavg-complete!!!")
     #
     # # 00000000000000000000000000000000000000000000000000000000000
@@ -1684,8 +1697,8 @@ def main():
     #
     # # # Running the simulation
     # # fed_net.run_simulation(
-    # #     file_save_path='plots/swap/Tiny/saved_plots_fedex/',
-    # #     log_save_path='logs/swap/Tiny/saved_logs_fedex/')
+    # #     file_save_path=plots_path('swap/Tiny/saved_plots_fedex/'),
+    # #     log_save_path=logs_path('swap/Tiny/saved_logs_fedex/'))
     # # print("Tiny-fedex-complete!!!")
     #
     # # 0000000000000000000000000000000000000
@@ -1725,8 +1738,8 @@ def main():
     #
     # # # Running the simulation
     # # fed_net.run_simulation(
-    # #     file_save_path='plots/swap/Tiny/saved_plots_fluid/',
-    # #     log_save_path='logs/swap/Tiny/saved_logs_fluid/')
+    # #     file_save_path=plots_path('swap/Tiny/saved_plots_fluid/'),
+    # #     log_save_path=logs_path('swap/Tiny/saved_logs_fluid/'))
     # # print("Tiny-fluid-complete!!!")
 
 
