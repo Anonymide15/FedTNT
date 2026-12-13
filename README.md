@@ -168,7 +168,9 @@ The project uses Matplotlib's non-interactive `Agg` backend by default, so Tk pa
 python main.py
 ```
 
-The default active configuration in `main.py` runs the MNIST component ablation with label-swapping drift.
+The default active configuration in `main.py` runs a fresh MNIST FedAvg simulation with label-swapping drift.
+Use `python main.py --fedex-ablation` to run the MNIST component ablation instead. The historical review mode
+is also optional and runs only when `--scenario-a-review` is supplied.
 
 ## Storage Locations
 

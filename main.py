@@ -45,7 +45,9 @@ def main():
                         help='Plot root; overrides FEDTNT_PLOT_ROOT (default: ~/FedTNT/plots).')
     parser.add_argument('--data-root', default=None,
                         help='Dataset root; overrides FEDTNT_DATA_ROOT (default: ~/FedTNT/datasets).')
-    parser.add_argument('--scenario-a-review', action='store_true', help='Run one Scenario A review experiment.')
+    # Historical reruns are optional and require saved experiment configurations.
+    parser.add_argument('--scenario-a-review', action='store_true', help='Rerun a scenario using historical backup logs.')
+    parser.add_argument('--fedex-ablation', action='store_true', help='Run the MNIST FedEx component ablation.')
     parser.add_argument('--review-scenario', choices=['a', 'b', 'c', 'd'], default='a')
     parser.add_argument('--review-assignment', choices=['a', 'b'])
     parser.add_argument('--review-dataset', choices=['MNIST', 'F_MNIST', 'CIFAR-10'])
@@ -98,13 +100,13 @@ def main():
     seed = 42
     experiment_seed = seed_everything(seed)
 
-    # MNIST component ablation: select any subset, or use () for the legacy experiments below.
+    # Run the optional component ablation only when explicitly requested.
     fedex_ablation_arms = (
         constants.FedExAblation.FULL,
         constants.FedExAblation.NO_AUXILIARY,
         constants.FedExAblation.LOCAL_HEAD,
         constants.FedExAblation.UNLEARNING_ONLY,
-    )
+    ) if args.fedex_ablation else ()
 
     async_drift_specs = dict(
         # num_drift_groups=2,  # Number of groups of clients that are affected by the drift asynchronously
