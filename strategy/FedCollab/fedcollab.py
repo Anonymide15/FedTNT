@@ -360,7 +360,7 @@ def _validate_distance_matrix(distance_matrix: torch.Tensor, num_clients: int) -
 
 def _extract_labels(dataset) -> torch.Tensor:
     """
-    Extract labels from common FairFLUID/PyTorch dataset forms.
+    Extract labels from common FedTNT/PyTorch dataset forms.
     """
     if hasattr(dataset, 'indices') and hasattr(dataset, 'dataset'):
         base_labels = _extract_labels(dataset.dataset)

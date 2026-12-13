@@ -28,9 +28,12 @@ def plot_client_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file
     """
     Plot the loss of the models against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the loss and accuracy of the models for each client
-    :param file_save_path: Path to save the plot
+    :param file_save_path: Path to save the plot, or False to disable plotting
     :return: None
     """
+    if file_save_path is False:
+        return
+
     # List to store the loss and accuracy values of all clients across all rounds
     all_client_losses = []
     all_clients_accuracies = []
@@ -78,9 +81,12 @@ def plot_server_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file
     """
     Plot the loss and accuracy of the server model against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the loss and accuracy of the models for each client
-    :param file_save_path: Path to save the plot
+    :param file_save_path: Path to save the plot, or False to disable plotting
     :return: None
     """
+    if file_save_path is False:
+        return
+
     # List to store the loss and accuracy values of all clients across all rounds
     all_server_losses = []
     all_server_accuracies = []
@@ -138,9 +144,12 @@ def plot_client_avg_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], 
     round. - Outer List: drifted and non-drifted clients
            - Inner List: List of performance for each epoch
     :param is_synchronous: Boolean indicating if the drift synchronous or asynchronous
-    :param file_save_path: Path to save the plot
+    :param file_save_path: Path to save the plot, or False to disable plotting
     :return: None
     """
+    if file_save_path is False:
+        return
+
     # Extract the loss and accuracy values from the list of tuples
     non_drifted_client_avg_accuracies = [x[0] for x in loss_and_accuracy[0]]
     non_drifted_client_avg_losses = [x[1] for x in loss_and_accuracy[0]]

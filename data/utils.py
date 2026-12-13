@@ -8,6 +8,7 @@ Version: 1.0
 from __future__ import annotations
 
 import os
+import copy
 import random
 
 import numpy as np
@@ -22,6 +23,32 @@ from collections import defaultdict
 from typing import List, Tuple, Any
 
 import constants
+
+
+def split_mnist_training_validation(dataset: Dataset, fraction: float, seed: int) -> List[Dataset]:
+    """
+    Split image training samples into training and validation datasets.
+    Preserve the data/targets interface required by the drift implementation.
+    :param dataset: MNIST, Fashion-MNIST or CIFAR-10 training dataset
+    :param fraction: Fraction reserved for validation
+    :param seed: Fixed split seed, independent of training seeds
+    :return: Training and validation datasets
+    """
+    if not 0 < fraction < 1:
+        raise ValueError('Validation fraction must be in (0, 1).')
+    validation_size = int(len(dataset) * fraction)
+    if validation_size == 0 or validation_size == len(dataset):
+        raise ValueError('Training and validation splits must both be nonempty.')
+    indices = torch.randperm(len(dataset), generator=torch.Generator().manual_seed(seed))
+    training = copy.deepcopy(dataset)
+    validation = copy.deepcopy(dataset)
+    training.data = (dataset.data[indices[validation_size:]].clone() if isinstance(dataset.data, torch.Tensor)
+                     else dataset.data[indices[validation_size:].numpy()].copy())
+    training.targets = dataset.targets[indices[validation_size:]].clone()
+    validation.data = (dataset.data[indices[:validation_size]].clone() if isinstance(dataset.data, torch.Tensor)
+                       else dataset.data[indices[:validation_size].numpy()].copy())
+    validation.targets = dataset.targets[indices[:validation_size]].clone()
+    return [training, validation]
 
 
 class CustomDataset(Dataset):

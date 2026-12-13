@@ -95,7 +95,7 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
                                ditto_lambda: float, epochs: int, lr: float, max_batches_per_epoch: int = 10,
                                verbose: bool = False, dynamic_lambda: bool = False,
                                lambda_candidates: Optional[List[float]] = None,
-                               validation_loader: DataLoader = None) -> List[float]:
+                               validation_loader: DataLoader = None, rate_observer=None) -> List[float]:
     """
     Train a Ditto personalized model with proximal regularization toward the global model.
     :param personal_model: Client's persistent personalized model.
@@ -109,6 +109,7 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
     :param dynamic_lambda: Whether to choose lambda locally using validation loss.
     :param lambda_candidates: Candidate lambda values for dynamic selection.
     :param validation_loader: Held-out client validation data for dynamic selection.
+    :param rate_observer: Optional callback receiving actual optimizer parameter-group rates.
     :return: Selected lambda values, one entry per dynamic personalized update.
     """
     if trainloader is None:
@@ -129,6 +130,8 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
 
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(personal_model.parameters(), lr=lr)
+    if rate_observer is not None:
+        rate_observer('ditto_personalized', 'adam', [float(group['lr']) for group in optimizer.param_groups])
     selected_lambdas = []
 
     personal_model.train()
@@ -151,6 +154,9 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
                 for candidate_lambda in lambda_candidates:
                     candidate_model = copy.deepcopy(personal_model).to(device)
                     candidate_optimizer = torch.optim.Adam(candidate_model.parameters(), lr=lr)
+                    if rate_observer is not None:
+                        rate_observer('ditto_lambda_candidate', 'adam',
+                                      [float(group['lr']) for group in candidate_optimizer.param_groups])
 
                     candidate_optimizer.zero_grad()
                     candidate_outputs = candidate_model(inputs)

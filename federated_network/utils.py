@@ -531,6 +531,7 @@ def train_client_models(all_clients, sampled_client_ids, servers: List[Server], 
                 round_client_loss_and_accuracy.append(client.evaluate())
 
             # Train the client models using the server aggregated parameters
+            client.learning_rate_round = drift.current_round
             expected_learning_rate = client.get_expected_fit_learning_rate(drift.drifted_client_indices)
             client.fit(drift.is_drift, drift.is_drift_end, server.model.state_dict(), client.client_id,
                        client.drift_recovery_method, drift.drifted_client_indices, dataset_name,
@@ -668,6 +669,25 @@ def handle_drift_for_round(round_idx: int, drift: Drift, server_hierarchy: List[
     :return: None
     """
     drift.current_round = round_idx
+
+    # An opt-in FLUID experiment treats the final label change as the end of
+    # the drift window. Apply that change before switching to rapid retraining.
+    if (drift_recovery_parameters.get('fluid_final_onset_at_end', False)
+            and round_idx == drift.drift_end_round and drift.is_drift
+            and drift.current_drift_step + 1 == len(drift.drift_patterns_over_time) - 1):
+        if (drift_recovery_parameters['recovery_method'] != constants.RecoveryAlgorithm.FLUID
+                or drift.drift_mode != constants.DriftMode.LABEL_SWAP_INCREMENTAL_STEPS):
+            raise ValueError('Final-onset transition supports FLUID incremental label swaps only.')
+        handle_in_drift_configurations(drift, server_hierarchy, drift_recovery_parameters, clients)
+        previous_methods = [client.drift_recovery_method for client in clients]
+        try:
+            # There is no auxiliary phase at this onset: FLUID switches to RRT.
+            for client in clients:
+                client.drift_recovery_method = constants.RecoveryAlgorithm.FEDAVG
+            apply_drift(clients, drift)
+        finally:
+            for client, method in zip(clients, previous_methods):
+                client.drift_recovery_method = method
 
     # Outside the global drift window
     if round_idx < drift.drift_start_round or round_idx >= drift.drift_end_round:

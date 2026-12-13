@@ -10,7 +10,6 @@ Date: 07-01-2026
 Version: 1.0
 """
 
-
 def read_drift_pattern_from_csv(num_scenario: int) -> list[list[int]]:
     """Reads the drift scenario from a .csv file and returns the drift ids as a list of lists.
     :param num_scenario: The scenario number to read.

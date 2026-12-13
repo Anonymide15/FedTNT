@@ -44,6 +44,13 @@ class DatasetPartitionDistribution:
     DIRICHLET = 'dirichlet'
 
 
+class FedExAblation:
+    FULL = 'full'
+    NO_AUXILIARY = 'no_auxiliary'
+    LOCAL_HEAD = 'local_head'
+    UNLEARNING_ONLY = 'unlearning_only'
+
+
 class DatasetFileNames:
     # MNIST dataset file names
     MNIST_TRAIN_IMAGES = 'train-images-idx3-ubyte'
@@ -199,6 +206,7 @@ class Logs:
     SERVER_STATE_LOG = 'server_state_log'
     AGGREGATION_WEIGHTS_LOG = 'aggregation_weights_log'
     STRATEGY_CONFIG_LOG = 'strategy_config_log'
+    LEARNING_RATE_LOG = 'learning_rate_log'
     DATA_PARTITIONING_LOG = 'data_partitioning_log'
     FEDCOLLAB_STATE_LOG = 'fedcollab_state_log'
     DITTO_STATE_LOG = 'ditto_state_log'

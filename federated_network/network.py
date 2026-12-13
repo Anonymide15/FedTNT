@@ -12,7 +12,8 @@ from typing import List
 
 import constants
 from data.dataset_loader import load_datasets
-from data.utils import convert_dataset_to_loader, split_iid_dataset, split_noniid_dataset, get_unique_labels_per_subset
+from data.utils import convert_dataset_to_loader, split_iid_dataset, split_noniid_dataset, get_unique_labels_per_subset, \
+    split_mnist_training_validation
 from drift_concepts.drift import drift_fn
 from federated_network.client import client_fn, Client, client_initial_training
 from federated_network.server import server_fn, model_aggregation, model_distribution_fedex, \
@@ -71,6 +72,15 @@ class FederatedNetwork:
 
         # Load the dataset
         self.trainset, self.testset = load_datasets(dataset_name)
+
+        # Opt-in tuning split; the simulation loop evaluates validation data as usual.
+        if self.data_partitioning_parameters.get('validation_fraction', 0):
+            if dataset_name not in [constants.DatasetNames.MNIST, constants.DatasetNames.F_MNIST,
+                                    constants.DatasetNames.CIFAR_10]:
+                raise ValueError('The sensitivity validation split supports MNIST, Fashion-MNIST and CIFAR-10.')
+            self.trainset, self.testset = split_mnist_training_validation(
+                self.trainset, self.data_partitioning_parameters['validation_fraction'],
+                self.data_partitioning_parameters['validation_seed'])
 
         # Partition the data set into subsets for each client
         # Configure partitioning distribution on the non-IID clients.
@@ -611,6 +621,10 @@ class FederatedNetwork:
                 write_logs(clients_loss_and_accuracy, file_name=log_save_path + constants.Logs.CLIENT_LOG)
 
             write_structured_log(strategy_config, file_name=log_save_path + constants.Logs.STRATEGY_CONFIG_LOG)
+            write_structured_log({
+                'description': 'Actual optimizer parameter-group rates or manual RRT multipliers; round None is initial training.',
+                'clients': {client.client_id: client.learning_rate_events for client in self.clients},
+            }, file_name=log_save_path + constants.Logs.LEARNING_RATE_LOG)
             if self.clients and self.clients[0].learning_rates['learning_rate_mode'] == 'drifted_only':
                 learning_rate_groups = self.clients[0].learning_rates['client_learning_rate_groups']
                 drifted_only_specs = {

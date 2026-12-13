@@ -199,15 +199,9 @@ def create_auxiliary_dataset(_dataset, _drifted_sample_indices: List[int],
     :param _is_adopt_drift: Boolean indicating if the drift needs to be adopted to the system (True)
     :return: Auxiliary images and labels tensors
     """
-    # Shallow copy: cheap, copies only the object shell, not the tensors
+    # Share the image data, but isolate labels before modifying them.
     _aux_dataset = copy.copy(_dataset)
-    _aux_dataset.targets = copy.deepcopy(_dataset.targets)
-
-    # # Make completely independent copies of the original images and labels and store it in new attributes
-    # _aux_dataset.data = copy.copy(_dataset.data)    # compatible with both Tensor and NumPy formats
-    # _aux_dataset.targets = _dataset.targets.clone() # performance optimum for tensor format
-
-    # aux_images = _dataset.aux_data  # Access dataset images
+    _aux_dataset.targets = _dataset.targets.clone()
     aux_labels = _aux_dataset.targets  # Access dataset labels
     unique_labels = torch.unique(aux_labels).tolist()  # get the list of unique labels in the dataset
 

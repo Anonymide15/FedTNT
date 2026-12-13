@@ -45,6 +45,8 @@ class Client:
         self.aux_trainloader = None  # dateset with random labels for training the auxiliary classifier in FedAU
         self.drift_id = None  # drift pattern ID assigned to this client (for clustering-based methods, e.g., or Oracle)
         self.learning_rate_group_id = None
+        self.learning_rate_events = []
+        self.learning_rate_round = None
         # If not specified externally, use identical learning rates for all clients.
         self.learning_rates = {
             'default_learning_rate': 0.001,
@@ -247,11 +249,12 @@ class Client:
             self.ditto_personal_model = copy.deepcopy(self.model)
             self.ditto_initialized = True
 
-    def _fit_ditto(self, server_model_parameters: OrderedDict, _learning_rate: float) -> None:
+    def _fit_ditto(self, server_model_parameters: OrderedDict, _learning_rate: float, rate_observer=None) -> None:
         """
         Train Ditto's upload/global model and persistent personalized model.
         :param server_model_parameters: Current server/global model parameters.
         :param _learning_rate: Learning rate selected for this client.
+        :param rate_observer: Optional callback receiving actual training rates.
         :return: None
         """
         is_initial_training = server_model_parameters is None
@@ -260,7 +263,7 @@ class Client:
             server_model_parameters = None
 
         # The uploaded model follows the existing global path and is the only model aggregated by the server.
-        train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate)
+        train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate, rate_observer=rate_observer)
         if is_initial_training:
             server_model_parameters = copy.deepcopy(self.model.state_dict())
 
@@ -283,7 +286,8 @@ class Client:
             lr=ditto_learning_rate,
             dynamic_lambda=self.ditto_parameters['ditto_dynamic_lambda'],
             lambda_candidates=self.ditto_parameters['ditto_lambda_candidates'],
-            validation_loader=self.ditto_validation_loader
+            validation_loader=self.ditto_validation_loader,
+            rate_observer=rate_observer
         )
         self.ditto_selected_lambdas = selected_lambdas
         self.ditto_selected_lambda = selected_lambdas[-1] if selected_lambdas else self.ditto_parameters['ditto_lambda']
@@ -309,26 +313,44 @@ class Client:
                              + str(self.client_id) + ": expected " + str(expected_learning_rate)
                              + ", got " + str(_learning_rate))
 
+        if not hasattr(self, 'learning_rate_events'):
+            self.learning_rate_events = []
+
+        def record_rate(stage, optimizer, rates):
+            self.learning_rate_events.append({
+                'round': getattr(self, 'learning_rate_round', None),
+                'client_id': self.client_id,
+                'method': drift_recovery_method,
+                'is_drift': bool(_is_drift),
+                'is_drift_end': bool(_is_drift_end),
+                'selected_rate': float(_learning_rate),
+                'stage': stage,
+                'optimizer': optimizer,
+                'actual_rates': rates,
+            })
+
         if drift_recovery_method == constants.RecoveryAlgorithm.DITTO:
-            self._fit_ditto(server_model_parameters, _learning_rate)
+            self._fit_ditto(server_model_parameters, _learning_rate, record_rate)
             return
 
         if not _is_drift:
             if _is_drift_end and drift_recovery_method == constants.RecoveryAlgorithm.FLUID:  # after drift ends
                 # Rapid retraining (2nd order) + reinitialization of client parameters from the global model from scratch
-                rapid_train(self.model, self.trainloader, _epochs=self.epochs, _batch_size=self.mini_batch_size)
+                rapid_train(self.model, self.trainloader, _epochs=self.epochs, _batch_size=self.mini_batch_size,
+                            _step_multiplier=_learning_rate, _rate_observer=record_rate)
             else:  # before drift begins
                 # Train the client model using new data and server parameters
-                train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate)
+                train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate, rate_observer=record_rate)
         else:
             # Train the client model using new data and server parameters
             if drift_recovery_method in [constants.RecoveryAlgorithm.FEDAVG, constants.RecoveryAlgorithm.ORACLE,
                                          constants.RecoveryAlgorithm.FEDCOLLAB]:
                 # Adam-based recovery (1st order) + reinitialization of client parameters from the global model from scratch
-                train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate)
+                train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate, rate_observer=record_rate)
             elif drift_recovery_method == constants.RecoveryAlgorithm.RRT:
                 # Rapid retraining (2nd order) + reinitialization of client parameters from the global model from scratch
-                rapid_train(self.model, self.trainloader, _epochs=self.epochs, _batch_size=self.mini_batch_size)
+                rapid_train(self.model, self.trainloader, _epochs=self.epochs, _batch_size=self.mini_batch_size,
+                            _rate_observer=record_rate)
             elif drift_recovery_method in [constants.RecoveryAlgorithm.FEDAU, constants.RecoveryAlgorithm.FLUID,
                                            constants.RecoveryAlgorithm.FEDEX]:
                 # FedAU client side operations
@@ -340,7 +362,8 @@ class Client:
                                                                               _epochs=self.epochs,
                                                                               _mini_batch_size=self.mini_batch_size,
                                                                               _dataset_name=_dataset_name,
-                                                                               learning_rate=_learning_rate)
+                                                                              _learning_rate=_learning_rate,
+                                                                              _rate_observer=record_rate)
 
     def evaluate(self):
         """ Evaluate the client model on the validation data and return the loss and accuracy """

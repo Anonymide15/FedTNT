@@ -126,7 +126,7 @@ def model_aggregation_oracle(server: Server, sampled_clients: List[Client], verb
     Aggregate the models of the clients to the server model for Oracle algorithm.
     :param server: Server instance
     :param sampled_clients: List of sampled clients
-    :param verbose: Whether to print detailed logs or not
+    :param verbose: Whether to print detailed logs_ or not
     """
     client_model_parameters = {}
 
@@ -152,7 +152,7 @@ def model_aggregation_fedcollab(server: Server, sampled_clients: List[Client], v
     Aggregate the models of FedCollab coalition clients to their coalition server model.
     :param server: Server instance representing a FedCollab coalition.
     :param sampled_clients: List of sampled clients.
-    :param verbose: Whether to print detailed logs or not.
+    :param verbose: Whether to print detailed logs_ or not.
     :return: None
     """
     client_map = {client.client_id: client for client in sampled_clients}
@@ -184,7 +184,7 @@ def model_aggregation_fedau_fluid(server: Server, sampled_clients: List[Client],
     :param sampled_clients: List of sampled clients
     :param drift: Drift instance
     :param ema_weight: EMA weight (alpha) parameter for the FedAU algorithm
-    :param verbose: Whether to print detailed logs or not
+    :param verbose: Whether to print detailed logs_ or not
     :param _dataset_name: Name of the dataset
     """
     # Get auxiliary classifier parameters from drifted clients only, to a single set
@@ -227,7 +227,7 @@ def model_aggregation_fedavg(server: Server, sampled_clients: List[Client], serv
     :param sampled_clients: List of sampled clients
     :param server_hierarchy: List of servers in the hierarchy
     :param depth_level: Current depth level in the server hierarchy
-    :param verbose: Whether to print detailed logs or not
+    :param verbose: Whether to print detailed logs_ or not
     :return: None
     """
     if sampled_clients:  # Star topology
@@ -281,7 +281,7 @@ def model_aggregation(server_hierarchy: List[List[Server]], server_test_set: Dat
     :param _is_server_has_test_data: Boolean flag to indicate whether server possesses test data to do in-server
     evaluations after client model aggregation. Else, the average of client evaluation results will be used as server
     evaluation performance.
-    :param verbose: Whether to print detailed logs or not
+    :param verbose: Whether to print detailed logs_ or not
     :param _dataset_name: Name of the dataset
     :return: List of loss and accuracy at each level of the server hierarchy; outer list: server hierarchy levels,
     inner list: loss and accuracy Tuple at each level (loss, accuracy)
@@ -372,29 +372,26 @@ def model_distribution_fedex(servers: List[Server], all_clients: List[Client], d
     level, for all rounds
     """
 
-    onsets = [int(step) for step in drift.drift_step_rounds[:-1] if step <= round]
-    current_onset = max(onsets) if onsets and round < drift.drift_end_round else None
-
-    def flatten_ids(groups):
-        for item in groups:
-            if isinstance(item, (list, tuple, set)):
-                yield from flatten_ids(item)
-            else:
-                yield int(item)
-
-    drifted_clients = set(flatten_ids(drift.drifted_client_indices))
     for client in all_clients:
         server = servers[client.parent_server_id]
         server_extractor, server_classifier = split_to_extractor_and_classifier(server.model, None, dataset_name)
-        set_parameters_ema(client.model, server_extractor, 0.0, False)
 
-        if client.client_id in drifted_clients and current_onset is not None:
-            params = server.fedex_alpha
-            elapsed = max(0, round - current_onset - params['delay'])
-            beta = 1.0 - params['classifier'] * math.exp(-params['convergence_rate'] * elapsed)
-            set_parameters_ema(client.model, server_classifier, beta, False)
+        # All clients share the configured extractor interpolation.
+        set_parameters_ema(client.model, server_extractor, server.fedex_alpha['extractor'], False)
+        classifier_local_weight = server.fedex_alpha.get('classifier_local_weight')
+        if classifier_local_weight is not None:
+            set_parameters_ema(client.model, server_classifier, classifier_local_weight, False)
+            continue
 
-
+        if client.client_id not in drift.drifted_client_indices[0] or drift.current_drift_step < 0:
+            continue
+        onset = drift.drift_step_rounds[drift.current_drift_step]
+        elapsed = max(0, round - onset)
+        delta_0 = server.fedex_alpha['classifier']
+        gamma = server.fedex_alpha['convergence_rate']
+        delay = server.fedex_alpha['delay']
+        classifier_local_weight = 1 - delta_0 * math.exp(-gamma * max(0, elapsed - delay))
+        set_parameters_ema(client.model, server_classifier, classifier_local_weight, False)
 
 
 

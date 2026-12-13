@@ -554,7 +554,7 @@ def split_to_extractor_and_classifier(_model: nn.Module, _model_params: OrderedD
 def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset: DataLoader,
                            _server_model_params: OrderedDict, _drifted_client_indices: List[int], _client_id,
                            drift_recovery_method, _epochs: int, _mini_batch_size: int,
-                           _dataset_name: str, learning_rate: float = 0.001) -> OrderedDict:
+                           _dataset_name: str, _learning_rate: float = 0.001, _rate_observer=None) -> OrderedDict:
     """
     Performs clients dei training operations of the FedAU algorithm, following [2]. 
     This includes training the (1) learning module and (2) auxiliary module
@@ -572,13 +572,16 @@ def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset
     :param _epochs: The number of epochs to train
     :param _mini_batch_size: The batch size to use during training
     :param _dataset_name: The name of the dataset
+    :param _learning_rate: Learning rate for the learning and auxiliary models
+    :param _rate_observer: Optional callback receiving optimizer stage and rates
     :return: None
     """
     if drift_recovery_method == constants.RecoveryAlgorithm.FEDEX:
-        train(_model, _dataset, _epochs=_epochs, lr=learning_rate)
+        train(_model, _dataset, _epochs=_epochs, lr=_learning_rate, rate_observer=_rate_observer)
     else:
         # FedAU: Learning module training
-        learning_model_train(_model, _dataset, _server_model_params, _epochs=_epochs, learning_rate=learning_rate)
+        learning_model_train(_model, _dataset, _server_model_params, _epochs=_epochs, _learning_rate=_learning_rate,
+                             _rate_observer=_rate_observer)
 
     # Normalize drifted client IDs to a set of integers for both synchronous and asynchronous cases
     drifted_client_ids = set(
@@ -590,31 +593,34 @@ def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset
     # FedAU: Auxiliary module training, only for drifted clients #TODO: implement: drift detection/trusted clients
     if _client_id in drifted_client_ids:
         return auxiliary_model_train(_model, _aux_dataset, _server_model_params, _epochs=_epochs,
-                                     _batch_size=_mini_batch_size, _dataset_name=_dataset_name, learning_rate=learning_rate)
+                                     _batch_size=_mini_batch_size, _dataset_name=_dataset_name,
+                                     _learning_rate=_learning_rate, _rate_observer=_rate_observer)
 
     return None
 
 
 def learning_model_train(_model: nn.Module, _dataset: DataLoader, _server_model_params: OrderedDict,
-                         _epochs: int, learning_rate: float = 0.001) -> None:
+                         _epochs: int, _learning_rate: float = 0.001, _rate_observer=None) -> None:
     """
     Trains the learning model (client side), following [2].
     :param _model: Core learning model
     :param _dataset: The dataloader containing training dataset
     :param _server_model_params: The server model parameters (weights and biases from the server)
     :param _epochs: The number of epochs to train
+    :param _learning_rate: Learning rate for training
+    :param _rate_observer: Optional callback receiving optimizer stage and rates
     :return: None
     """
     # FedAU: Learning module training
     if _server_model_params is not None:
         set_parameters(_model, _server_model_params)  # apply server weights
 
-    train(_model, _dataset, _epochs, lr=learning_rate)  # regular training step for learning module
+    train(_model, _dataset, _epochs, lr=_learning_rate, rate_observer=_rate_observer)
 
 
 def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_model_params: OrderedDict, _epochs: int,
                           _batch_size: int, _dataset_name: str, _verbose: bool = False,
-                          learning_rate: float = 0.001) -> OrderedDict:
+                          _learning_rate: float = 0.001, _rate_observer=None) -> OrderedDict:
     """
     Trains the auxiliary model (client side), following [2].
     Then the classifier parameters of the auxiliary model are extracted and assigned to the
@@ -626,6 +632,8 @@ def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_m
     :param _batch_size: The batch size to use during training
     :param _dataset_name: The name of the dataset
     :param _verbose: Whether to print training progress
+    :param _learning_rate: Learning rate for auxiliary training
+    :param _rate_observer: Optional callback receiving optimizer stage and rates
     :return: None
     """
     # Initialize the auxiliary model (similar to learning module architecture)
@@ -660,7 +668,8 @@ def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_m
         raise ValueError(f"Unsupported model type for auxiliary model training: {model_type}")
 
     # Train the auxiliary model using auxiliary data; drifted samples are re-labeled using random labels
-    train(aux_model, _aux_dataset, _epochs=_epochs, verbose=_verbose, lr=learning_rate)
+    train(aux_model, _aux_dataset, _epochs=_epochs, verbose=_verbose, lr=_learning_rate,
+          rate_observer=_rate_observer, rate_stage='auxiliary')
 
     # get the classifier of the auxiliary module
     _, _auxiliary_classifier_params = split_to_extractor_and_classifier(aux_model, None, _dataset_name)
@@ -669,7 +678,7 @@ def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_m
 
 
 def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_size: int,
-                _verbose: bool = False) -> None:
+                _verbose: bool = False, _step_multiplier: float = 1.0, _rate_observer=None) -> None:
     """
     Train a model using a manual rapid-retraining style update (RRT-like).
     [1] Y. Liu, L. Xu, X. Yuan, C. Wang, and B. Li, “The Right to be Forgotten in Federated Learning: An Efficient
@@ -677,7 +686,7 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
 
     This routine performs standard forward/backward passes to obtain gradients, then **manually updates** parameters
     using an Adam-style rule with momentum (β1, β2) and a diagonal Fisher-inspired preconditioner:
-    p ← p − (m_t / (v_t + ε)) / B, where
+    p ← p − _step_multiplier * (m_t / (v_t + ε)) / B, where
       - m_t is a bias-corrected EMA of gradients (first moment),
       - v_t ≈ sqrt(EMA(g^4)) acts as a curvature proxy (diagonal Fisher ~ g^2, and Eq. (11) in the paper
        uses ΓΓ ⇒ (g^2)^2 = g^4, hence the sqrt).
@@ -694,6 +703,8 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
     :param _epochs: The number of epochs to train
     :param _batch_size: The batch size to use during training
     :param _verbose: Whether to print training progress
+    :param _step_multiplier: Scale applied to the manual update
+    :param _rate_observer: Optional callback receiving manual update multiplier
     :return: None
     """
 
@@ -732,6 +743,8 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
     beta1 = 0.9
     beta2 = 0.999
     epsilon = 0.005
+    if _rate_observer is not None:
+        _rate_observer('rapid_retraining', 'manual_multiplier', [float(_step_multiplier)])
 
     criterion = nn.CrossEntropyLoss()
 
@@ -793,7 +806,7 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
                     v_t = torch.sqrt(((1 - beta2) * weighed_sum_beta2) / (1 - beta2 ** t))
 
                     with torch.no_grad():
-                        param -= (m_t / (v_t + epsilon)) / _batch_size
+                        param -= _step_multiplier * (m_t / (v_t + epsilon)) / _batch_size
                     # param.data -= ((m_t) / (v_t + epsilon)) / batch_size
 
             all_gradients.append(batch_gradients)
@@ -810,7 +823,8 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
             print(f"Train Epoch {epoch + 1}: train loss {epoch_loss}, accuracy {epoch_acc}")
 
 
-def train(_model: nn.Module, _dataset: DataLoader, _epochs: int, verbose=False, lr=0.001) -> None:
+def train(_model: nn.Module, _dataset: DataLoader, _epochs: int, verbose=False, lr=0.001,
+          rate_observer=None, rate_stage='learning') -> None:
     """
     Train the network on the training set.
     :param _model: The model to train
@@ -818,12 +832,16 @@ def train(_model: nn.Module, _dataset: DataLoader, _epochs: int, verbose=False, 
     :param _epochs: The number of epochs to train for
     :param verbose: Whether to print training progress
     :param lr: Learning rate for the optimizer
+    :param rate_observer: Optional callback receiving actual optimizer parameter-group rates
+    :param rate_stage: Name of the training stage
     :return: None
     """
     # criterion = nn.BCEWithLogitsLoss()
     # criterion = nn.BCELoss()
     criterion = nn.CrossEntropyLoss()
     _optimizer = torch.optim.Adam(_model.parameters(), lr)
+    if rate_observer is not None:
+        rate_observer(rate_stage, 'adam', [float(group['lr']) for group in _optimizer.param_groups])
 
     _model = _model.to(DEVICE)
     _model.train()
