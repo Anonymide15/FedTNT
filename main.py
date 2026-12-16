@@ -203,9 +203,6 @@ def main():
         # ROTATION_GRADUAL_INCREMENTAL, ROTATION_STEP_INCREMENTAL]
         # --------------------------------------------------------------------------------
         drift_step_rounds=[0.4, 0.6, 0.7, 1],
-        # drift_step_rounds=[0.4, 0.6, 0.85, 1],
-        # drift_step_rounds=[0.4, 0.6, 0.95, 1],
-        # drift_step_rounds=[0.4, 1],
         # --------------------------------------------------------------------------------
         # Therefore, it must have at least two entries (start and end of drift).
         max_rotation=45,  # Maximum rotation angle for the drift created by rotations
@@ -728,7 +725,6 @@ def main():
 
     # 000000000000000000000000000000000000000000000
     # Define drift recovery algorithm related parameters
-    # MNIST experiment: FedAvg (10-round test).
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
         base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
@@ -774,7 +770,6 @@ def main():
     # 0000000000000000000000000000000000000
     # #00000000000000000 MNIST 00000000000000000000
     # Define drift recovery algorithm related parameters
-    # MNIST experiment: FedAvg.
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.FEDAVG,  # Aggregation method used during the drift period
         base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
@@ -816,7 +811,6 @@ def main():
 
     # #00000000000000000 FedEx 00000000000000000000
     # Define drift recovery algorithm related parameters
-    # MNIST experiment: FedTNT (FedEx).
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.FEDEX,  # Aggregation method used during the drift period
         base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
@@ -866,7 +860,6 @@ def main():
 
     # # # #00000000000000000 FLUID 00000000000000000000
     # Define drift recovery algorithm related parameters
-    # MNIST experiment: FLUID.
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.FLUID,  # Aggregation method used during the drift period
         base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
@@ -908,7 +901,6 @@ def main():
 
     # # # #00000000000000000 FEDCOLLAB 00000000000000000000
     # Define drift recovery algorithm related parameters
-    # MNIST experiment: FedCollab.
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.FEDCOLLAB,  # Aggregation method used during the drift period
         base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
@@ -949,7 +941,6 @@ def main():
 
     # # # #00000000000000000 DITTO 00000000000000000000
     # Define drift recovery algorithm related parameters
-    # MNIST experiment: Ditto.
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.DITTO,  # Aggregation method used during the drift period
         base_aggregation_method=constants.RecoveryAlgorithm.FEDAVG,
