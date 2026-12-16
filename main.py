@@ -159,11 +159,6 @@ def main():
         # num_drift_groups=2,  # Number of groups of clients that are affected by the drift asynchronously
         drift_groups=None,  # Groups of clients that are affected by the drift asynchronously
         drifted_sample_proportion=0.9,  # Portion of the client dataset that is affected by the drift
-        # drift_split_round=0.8,  # Times at which the drift is split into multiple asynchronous drifts,
-        # # Whether to read the asynchronous drift patterns from the ./drift_concepts/scenarios directory
-        # is_read_scenarios=True,
-        # # Scenario number for the asynchronous drift patterns defined in the ./drift_concepts/scenarios directory
-        # scenario_num=1
     )
 
     # Define the drift mode
@@ -183,24 +178,10 @@ def main():
         async_drift_specs=async_drift_specs,  # Specifications for the asynchronous case
         is_adopt_drift=True,  # Whether the drift should be adopted or rejected
         # --------------------------------------------------------------------------------
-        # Scenario A- minority split
-        # clients_fraction=1,
-        clients_fraction=0.3,  # Fraction of clients that are drift affected(literature also uses a list of fractions)
-        # --------------------------------------------------------------------------------
-        # drift_group_proportions=[[0.1, 0.9],  # Scenario B
-        #                          [0.8, 0.2]],
+        clients_fraction=0.3,
         drift_group_proportions=[[1], [1], [1]],
-        # drift_group_proportions=[[1]],  # Proportions drift affected client groups sizes: outer list - timesteps: inner list: group size proportions
-        # # Scenario B- balanced split
-        # clients_fraction=0.5,
-        # drift_group_proportions=[[1]],
-        # # Scenario C- majority split
-        # clients_fraction=0.8,
-        # drift_group_proportions=[[1]],
         # --------------------------------------------------------------------------------
         drift_mode=drift_mode,  # Drift creation method
-        # drift_mode = constants.DriftMode.[LABEL_SWAP_ONCE, LABEL_SWAP_INCREMENTAL_STEPS, ROTATION_GRADUAL,
-        # ROTATION_GRADUAL_INCREMENTAL, ROTATION_STEP_INCREMENTAL]
         # --------------------------------------------------------------------------------
         drift_step_rounds=[0.4, 0.6, 0.7, 1],
         # --------------------------------------------------------------------------------
@@ -210,19 +191,11 @@ def main():
         # ---------------------------------------------------------------------------------
         # MNIST, CIFAR-10: for asynchronous drift in clustering algorithms
         drift_pattern_id_map={
-            # 1: [(1, 2), (4, 3)],
             1: [(1, 2)],
-        },  # 0 - no drift
+        }, 
         # ----------------------------------------------------------------------------------
         # drift_patterns_over_time=[[1]],  # drift pattern IDs over time for each drift step,
         drift_patterns_over_time=[[1], [1], [1]],
-        # drift_patterns_over_time=[[1,1], [2,1]],  # drift pattern IDs over time for each drift step,
-        # ----------------------------------------------------------------------------------
-        # Classes to be swapped in the label-swapping drift method
-        # class_pairs_to_swap=[[(1, 2), (5, 7)], [(1, 2), (5, 7)]],  # Classes to be swapped in the label-swapping drift method
-        # class_pairs_to_swap=[[('T-shirt/top', 'Pullover'), ('Sandal', 'Sneaker')]],  # Classes to be swapped in F_MNIST
-        # class_pairs_to_swap=[[('airplane', 'automobile'), ('bird', 'cat'), ('frog', 'horse')]],  # Classes to be swapped in CIFAR-10
-        # class_pairs_to_swap=[[('bicycle', 'bus'), ('camel', 'fox'), ('dolphin', 'roses'), ('clock', 'bed'), ('bridge', 'cloud'), ('rocket', 'oak'), ('snake','crab')]],  # Classes to be swapped in CIFAR-100
         # ----------------------------------------------------------------------------------
         label_swap_percentage_steps=[1, 1],  # Percentages to swap per step (label-swapping)
         # ----------------------------------------------------------------------------------
@@ -743,11 +716,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=10,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -788,11 +759,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -837,11 +806,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -878,11 +845,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=100,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -918,11 +883,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=100,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -958,11 +921,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=100,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -999,11 +960,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1042,11 +1001,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1083,11 +1040,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1123,11 +1078,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1163,11 +1116,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=100,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.F_MNIST,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1206,11 +1157,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1228,9 +1177,6 @@ def main():
     )
 
     # # #000000000000000000 FEDEX 0000000000000000000
-
-    # fedex_alpha_list = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
-    # for idx, _fedex_alpha in enumerate(fedex_alpha_list):
     # Define drift recovery algorithm related parameters
     drift_recovery_parameters = dict(
         recovery_method=constants.RecoveryAlgorithm.FEDEX,  # Aggregation method used during the drift period
@@ -1252,11 +1198,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1272,13 +1216,7 @@ def main():
         file_save_path=plots_path('swap/CIFAR-10/saved_plots_fedex/'),
         log_save_path=logs_path('swap/CIFAR-10/saved_logs_fedex/'),
     )
-    print("Cifar-10-fedex-complete!!!")
-    #
-    # #     # Running the simulation
-    # #     fed_net.run_simulation(
-    # #         file_save_path=plots_path('swap/CIFAR-10/saved_plots_fedex/alpha_') + str(idx+1) + '/',
-    # #         log_save_path=logs_path('swap/CIFAR-10/saved_logs_fedex/alpha_') + str(idx+1) + '/')
-    #
+
     # 0000000000000000 FLUID 000000000000000000000
     # Define drift recovery algorithm related parameters
     drift_recovery_parameters = dict(
@@ -1299,11 +1237,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1339,11 +1275,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
@@ -1379,11 +1313,9 @@ def main():
     # Create a federated network
     fed_net = FederatedNetwork(
         num_iid_client_instances=20,  # Number of IID clients in the federated network
-        # num_iid_client_instances=100,  # Suggested at FLTA
         num_noniid_client_instances=0,  # Number of non-IID clients in the federated network
         server_tree_layout=[1],
         # Number of servers at each level of the server tree of depth n = [n, n-1,..., 1]
-        # num_training_rounds=100,  # In literature, over 50 rounds are trained. FLUID trains 100 rounds
         num_training_rounds=200,  # Number of training rounds (in literature, over 50 rounds are trained.)
         dataset_name=constants.DatasetNames.CIFAR_10,  # Name of the dataset
         drift_specs=drift_specifications,  # Drift specifications
