@@ -8,6 +8,7 @@ Author: Anonymous
 Date: 10-06-2026
 Version: 1.0
 """
+
 import copy
 from typing import Dict, List, OrderedDict, Optional
 
@@ -19,8 +20,9 @@ import constants
 from strategy.FedAvg import FedAvg
 
 
-def compute_ditto_proximal_loss(personal_model: nn.Module, global_model_params: OrderedDict,
-                                ditto_lambda: float) -> torch.Tensor:
+def compute_ditto_proximal_loss(
+    personal_model: nn.Module, global_model_params: OrderedDict, ditto_lambda: float
+) -> torch.Tensor:
     """
     Compute Ditto's proximal regularization loss.
     :param personal_model: Client's persistent personalized model.
@@ -38,9 +40,10 @@ def compute_ditto_proximal_loss(personal_model: nn.Module, global_model_params: 
         if param_name not in global_model_params:
             raise KeyError("Global model parameters are missing Ditto parameter: " + param_name)
 
-        global_param = global_model_params[param_name].detach().to(
-            device=personal_param.device,
-            dtype=personal_param.dtype
+        global_param = (
+            global_model_params[param_name]
+            .detach()
+            .to(device=personal_param.device, dtype=personal_param.dtype)
         )
         parameter_loss = torch.sum(torch.square(personal_param - global_param))
         proximal_loss = parameter_loss if proximal_loss is None else proximal_loss + parameter_loss
@@ -53,7 +56,9 @@ def compute_ditto_proximal_loss(personal_model: nn.Module, global_model_params: 
     return 0.5 * ditto_lambda * proximal_loss
 
 
-def evaluate_ditto_validation_loss(personal_model: nn.Module, validation_loader: DataLoader) -> float:
+def evaluate_ditto_validation_loss(
+    personal_model: nn.Module, validation_loader: DataLoader
+) -> float:
     """
     Evaluate a Ditto personalized model on held-out validation data.
     :param personal_model: Client's persistent personalized model.
@@ -91,11 +96,20 @@ def evaluate_ditto_validation_loss(personal_model: nn.Module, validation_loader:
     return total_loss / total_samples
 
 
-def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoader, global_model_params: OrderedDict,
-                               ditto_lambda: float, epochs: int, lr: float, max_batches_per_epoch: int = 10,
-                               verbose: bool = False, dynamic_lambda: bool = False,
-                               lambda_candidates: Optional[List[float]] = None,
-                               validation_loader: DataLoader = None, rate_observer=None) -> List[float]:
+def train_ditto_personal_model(
+    personal_model: nn.Module,
+    trainloader: DataLoader,
+    global_model_params: OrderedDict,
+    ditto_lambda: float,
+    epochs: int,
+    lr: float,
+    max_batches_per_epoch: int = 10,
+    verbose: bool = False,
+    dynamic_lambda: bool = False,
+    lambda_candidates: Optional[List[float]] = None,
+    validation_loader: DataLoader = None,
+    rate_observer=None,
+) -> List[float]:
     """
     Train a Ditto personalized model with proximal regularization toward the global model.
     :param personal_model: Client's persistent personalized model.
@@ -131,7 +145,9 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(personal_model.parameters(), lr=lr)
     if rate_observer is not None:
-        rate_observer('ditto_personalized', 'adam', [float(group['lr']) for group in optimizer.param_groups])
+        rate_observer(
+            'ditto_personalized', 'adam', [float(group['lr']) for group in optimizer.param_groups]
+        )
     selected_lambdas = []
 
     personal_model.train()
@@ -155,19 +171,25 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
                     candidate_model = copy.deepcopy(personal_model).to(device)
                     candidate_optimizer = torch.optim.Adam(candidate_model.parameters(), lr=lr)
                     if rate_observer is not None:
-                        rate_observer('ditto_lambda_candidate', 'adam',
-                                      [float(group['lr']) for group in candidate_optimizer.param_groups])
+                        rate_observer(
+                            'ditto_lambda_candidate',
+                            'adam',
+                            [float(group['lr']) for group in candidate_optimizer.param_groups],
+                        )
 
                     candidate_optimizer.zero_grad()
                     candidate_outputs = candidate_model(inputs)
                     candidate_task_loss = criterion(candidate_outputs, labels)
-                    candidate_proximal_loss = compute_ditto_proximal_loss(candidate_model, global_model_params,
-                                                                           candidate_lambda)
+                    candidate_proximal_loss = compute_ditto_proximal_loss(
+                        candidate_model, global_model_params, candidate_lambda
+                    )
                     candidate_loss = candidate_task_loss + candidate_proximal_loss
                     candidate_loss.backward()
                     candidate_optimizer.step()
 
-                    validation_loss = evaluate_ditto_validation_loss(candidate_model, validation_loader)
+                    validation_loss = evaluate_ditto_validation_loss(
+                        candidate_model, validation_loader
+                    )
                     if best_loss is None or validation_loss < best_loss:
                         best_lambda = candidate_lambda
                         best_loss = validation_loss
@@ -177,13 +199,16 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
                 selected_lambdas.append(float(best_lambda))
 
                 outputs = personal_model(inputs)
-                loss = criterion(outputs, labels) + compute_ditto_proximal_loss(personal_model, global_model_params,
-                                                                                best_lambda)
+                loss = criterion(outputs, labels) + compute_ditto_proximal_loss(
+                    personal_model, global_model_params, best_lambda
+                )
             else:
                 optimizer.zero_grad()
                 outputs = personal_model(inputs)
                 task_loss = criterion(outputs, labels)
-                proximal_loss = compute_ditto_proximal_loss(personal_model, global_model_params, ditto_lambda)
+                proximal_loss = compute_ditto_proximal_loss(
+                    personal_model, global_model_params, ditto_lambda
+                )
                 loss = task_loss + proximal_loss
                 loss.backward()
                 optimizer.step()
@@ -194,7 +219,9 @@ def train_ditto_personal_model(personal_model: nn.Module, trainloader: DataLoade
 
         if verbose:
             epoch_acc = correct / total if total > 0 else 0.0
-            print(f"Ditto Personal Train Epoch {epoch + 1}: train loss {epoch_loss}, accuracy {epoch_acc}")
+            print(
+                f"Ditto Personal Train Epoch {epoch + 1}: train loss {epoch_loss}, accuracy {epoch_acc}"
+            )
 
     return selected_lambdas
 
@@ -204,9 +231,13 @@ class Ditto:
         self.strategy_name = strategy_name
         self.fedavg = FedAvg(constants.RecoveryAlgorithm.FEDAVG)
 
-    def aggregate_models(self, server_model: nn.Module, client_model_params_dict: Dict[str, OrderedDict],
-                         client_model_params_list: List[OrderedDict] = None,
-                         client_sample_counts_dict: Dict[int, int] = None) -> None:
+    def aggregate_models(
+        self,
+        server_model: nn.Module,
+        client_model_params_dict: Dict[str, OrderedDict],
+        client_model_params_list: List[OrderedDict] = None,
+        client_sample_counts_dict: Dict[int, int] = None,
+    ) -> None:
         """
         Aggregate uploaded global client models using FedAvg.
         :param server_model: The server model to update.
@@ -215,11 +246,15 @@ class Ditto:
         :param client_sample_counts_dict: Optional client sample counts for weighted aggregation.
         :return: None
         """
-        self.fedavg.aggregate_models(server_model, client_model_params_dict, client_model_params_list,
-                                     client_sample_counts_dict)
+        self.fedavg.aggregate_models(
+            server_model,
+            client_model_params_dict,
+            client_model_params_list,
+            client_sample_counts_dict,
+        )
 
 
 def aggregator_fn():
-    """ Returns an instance of the Ditto aggregation strategy. """
+    """Returns an instance of the Ditto aggregation strategy."""
     _strategy = Ditto(strategy_name=constants.RecoveryAlgorithm.DITTO)
     return _strategy

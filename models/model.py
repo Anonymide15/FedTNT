@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 04-04-2025
 Version: 2.0
 """
+
 from abc import ABC, abstractmethod
 from typing import Tuple, OrderedDict, List, Dict
 
@@ -17,9 +18,7 @@ from torch.utils.data import DataLoader
 import constants
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # Try "cuda" to train on GPU
-print(
-    f"Training on {DEVICE} using PyTorch {torch.__version__}"
-)
+print(f"Training on {DEVICE} using PyTorch {torch.__version__}")
 
 
 class SimpleModel(nn.Module):
@@ -28,7 +27,9 @@ class SimpleModel(nn.Module):
 
         super(SimpleModel, self).__init__()
         # Define the layers for MNIST dataset (28 x 28 dimensional images)
-        self.dense1 = nn.Linear(in_features=28 * 28, out_features=10)  # Dense layer with 28 * 28 inputs and 10 outputs
+        self.dense1 = nn.Linear(
+            in_features=28 * 28, out_features=10
+        )  # Dense layer with 28 * 28 inputs and 10 outputs
         self.relu = nn.ReLU()  # ReLU activation function
         self.dense2 = nn.Linear(10, 1)  # Output layer with 10 inputs and 1 output
         # self.sigmoid = nn.Sigmoid()  # Sigmoid activation function
@@ -55,66 +56,19 @@ class CNNModel(nn.Module):
 
         """Defines the architecture of the network"""
         super(CNNModel, self).__init__()
-        # # Option 1: 1 extractor + 1 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.fc2 = nn.Linear(in_features=32 * 13 * 13, out_features=10)
 
-        # Option 2: 2 extractors + 1 classifiers <-- Selected architecture for CIFAR-10 (ACTIVE)
+        # 2 extractors + 1 classifier
         self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
         self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
         self.fc2 = nn.Linear(in_features=64 * 5 * 5, out_features=10)
-
-        # # Option 3: 1 extractors + 2 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.fc1 = nn.Linear(in_features=32 * 13 * 13, out_features=128)
-        # self.fc2 = nn.Linear(in_features=128, out_features=10)
-
-        # # Option 4: 2 extractors + 2 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.fc1 = nn.Linear(in_features=64 * 5 * 5, out_features=128)
-        # self.fc2 = nn.Linear(in_features=128, out_features=10)
-
-        # # Option 5: 3 extractors + 2 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.conv3 = nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3)
-        # self.fc1 = nn.Linear(in_features=64 * 3 * 3, out_features=128)
-        # self.fc2 = nn.Linear(in_features=128, out_features=10)
-
-        # # Option 6: 2 extractors + 3 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.fc1 = nn.Linear(in_features=64 * 5 * 5, out_features=128)
-        # self.fc2 = nn.Linear(in_features=128, out_features=64)
-        # self.fc3 = nn.Linear(in_features=64, out_features=10)
-
-        # # Option 7: 3 extractors + 1 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.conv3 = nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3)
-        # self.fc2 = nn.Linear(in_features=64 * 3 * 3, out_features=10)
-
-        # # Option 8: 1 extractors + 3 classifiers
-        # self.conv1 = nn.Conv2d(in_channels=1, out_channels=32, kernel_size=3)
-        # self.fc1 = nn.Linear(in_features=32 * 13 * 13, out_features=128)
-        # self.fc2 = nn.Linear(in_features=128, out_features=64)
-        # self.fc3 = nn.Linear(in_features=64, out_features=10)
 
         # Regularization
         self.dropout = nn.Dropout(p=0.5)
 
     def forward(self, x):
         """Describes how input data flows through the network"""
-        # # Option 1: 1 extractor + 1 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # # Flatten
-        # x = x.view(-1, 32 * 13 * 13)
-        # # Fully connected classifier
-        # x = self.fc2(x)
 
-        # Option 2: 2 extractors + 1 classifiers <-- Selected architecture for CIFAR-10 (ACTIVE)
+        # Option 2: 2 extractors + 1 classifier (active for MNIST and F-MNIST)
         x = torch.relu(self.conv1(x))
         x = torch.max_pool2d(x, kernel_size=2, stride=2)
         x = torch.relu(self.conv2(x))
@@ -123,76 +77,6 @@ class CNNModel(nn.Module):
         x = x.view(-1, 64 * 5 * 5)
         # Fully connected classifier
         x = self.fc2(x)
-
-        # # Option 3: 1 extractors + 2 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # # Flatten
-        # x = x.view(-1, 32 * 13 * 13)
-        # # Fully connected classifier
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = self.fc2(x)
-
-        # # Option 4: 2 extractors + 2 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # # Flatten
-        # x = x.view(-1, 64 * 5 * 5)
-        # # Fully connected classifier
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = self.fc2(x)
-
-        # # Option 5: 3 extractors + 2 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv3(x))
-        # # Flatten
-        # x = x.view(x.size(0), 64 * 3 * 3)
-        # # Fully connected classifier
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = self.fc2(x)
-
-        # # Option 6: 2 extractors + 3 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # # Flatten
-        # x = x.view(-1, 64 * 5 * 5)
-        # # Fully connected classifier
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = torch.relu(self.fc2(x))
-        # x = self.fc3(x)
-
-        # # Option 7: 3 extractors + 1 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv3(x))
-        # # Flatten
-        # x = x.view(x.size(0), 64 * 3 * 3)
-        # # Fully connected classifier
-        # x = self.fc2(x)
-
-        # # Option 8: 1 extractor + 3 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # # Flatten
-        # x = x.view(-1, 32 * 13 * 13)
-        # # Fully connected classifier
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = torch.relu(self.fc2(x))
-        # x = self.fc3(x)
 
         return torch.log_softmax(x, dim=1)
 
@@ -213,86 +97,18 @@ class CNNCIFAR10(nn.Module):
         self.model_id = _model_id
         super(CNNCIFAR10, self).__init__()
 
-        # # Option 1: 1 extractor + 1 classifier
-        # # Input: 32x32
-        # # conv1 (k=3, no padding): 30x30
-        # # pool (2x2):             15x15
-        # # Feature size = 32 * 15 * 15
-        # self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3)
-        # self.fc2   = nn.Linear(in_features=32 * 15 * 15, out_features=num_classes)
-
-        # # Option 2: 2 extractors + 1 classifier
-        # # Input: 32x32
-        # # conv1: 30x30 -> pool: 15x15
-        # # conv2: 13x13 -> pool:  6x6
-        # # Feature size = 64 * 6 * 6
-        # self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.fc2   = nn.Linear(in_features=64 * 6 * 6, out_features=num_classes)
-
-        # # Option 3: 1 extractor + 2 classifiers
-        # # Feature size = 32 * 15 * 15
-        # self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3)
-        # self.fc1   = nn.Linear(in_features=32 * 15 * 15, out_features=128)
-        # self.fc2   = nn.Linear(in_features=128, out_features=num_classes)
-
-        # Option 4: 2 extractors + 2 classifiers <-- Selected architecture for CIFAR-10 (ACTIVE)
+        # 2 extractors + 2 classifiers
         # Feature size = 64 * 6 * 6
         self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3)
         self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
         self.fc1 = nn.Linear(in_features=64 * 6 * 6, out_features=128)
         self.fc2 = nn.Linear(in_features=128, out_features=num_classes)
 
-        # # Option 5: 3 extractors + 2 classifiers  (ACTIVE)
-        # # Input: 32x32
-        # # conv1: 30x30 -> pool: 15x15
-        # # conv2: 13x13 -> pool:  6x6
-        # # conv3:  4x4  (no pool)
-        # # Feature size = 64 * 4 * 4
-        # self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.conv3 = nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3)
-        # self.fc1   = nn.Linear(in_features=64 * 4 * 4, out_features=128)
-        # self.fc2   = nn.Linear(in_features=128, out_features=num_classes)
-
-        # # Option 6: 2 extractors + 3 classifiers
-        # # Input: 32x32
-        # # conv1: 30x30 -> pool: 15x15
-        # # conv2: 13x13 -> pool:  6x6
-        # # Feature size = 64 * 6 * 6
-        # self.conv1 = nn.Conv2d(in_channels=3, out_channels=32, kernel_size=3)
-        # self.conv2 = nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3)
-        # self.fc1 = nn.Linear(in_features=64 * 6 * 6, out_features=128)
-        # self.fc2 = nn.Linear(in_features=128, out_features=64)
-        # self.fc3 = nn.Linear(in_features=64, out_features=num_classes)
-
         # Regularization
         self.dropout = nn.Dropout(p=0.5)
 
     def forward(self, x):
         """Describes how input data flows through the network"""
-
-        # # Option 1: 1 extractor + 1 classifier
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = x.view(x.size(0), 32 * 15 * 15)
-        # x = self.fc2(x)
-
-        # # Option 2: 2 extractors + 1 classifier
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = x.view(x.size(0), 64 * 6 * 6)
-        # x = self.fc2(x)
-
-        # # Option 3: 1 extractor + 2 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = x.view(x.size(0), 32 * 15 * 15)
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = self.fc2(x)
 
         # Option 4: 2 extractors + 2 classifiers <-- Selected architecture for CIFAR-10 (ACTIVE)
         x = torch.relu(self.conv1(x))
@@ -303,29 +119,6 @@ class CNNCIFAR10(nn.Module):
         x = torch.relu(self.fc1(x))
         x = self.dropout(x)
         x = self.fc2(x)
-
-        # # Option 5: 3 extractors + 2 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv3(x))
-        # x = x.view(x.size(0), 64 * 4 * 4)
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = self.fc2(x)
-
-        # # Option 6: 2 extractors + 3 classifiers
-        # x = torch.relu(self.conv1(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = torch.relu(self.conv2(x))
-        # x = torch.max_pool2d(x, kernel_size=2, stride=2)
-        # x = x.view(x.size(0), 64 * 6 * 6)
-        # x = torch.relu(self.fc1(x))
-        # x = self.dropout(x)
-        # x = torch.relu(self.fc2(x))
-        # x = self.dropout(x)
-        # x = self.fc3(x)
 
         return torch.log_softmax(x, dim=1)
 
@@ -388,24 +181,19 @@ class ResidualBlock(nn.Module):
         super().__init__()
 
         self.conv1 = nn.Conv2d(
-            in_channels, out_channels, kernel_size=3,
-            stride=stride, padding=1, bias=False
+            in_channels, out_channels, kernel_size=3, stride=stride, padding=1, bias=False
         )
         self.bn1 = nn.BatchNorm2d(out_channels)
 
         self.conv2 = nn.Conv2d(
-            out_channels, out_channels, kernel_size=3,
-            stride=1, padding=1, bias=False
+            out_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=False
         )
         self.bn2 = nn.BatchNorm2d(out_channels)
 
         # Optional 1x1 conv to match shape for the skip connection
         if stride != 1 or in_channels != out_channels:
             self.downsample = nn.Sequential(
-                nn.Conv2d(
-                    in_channels, out_channels,
-                    kernel_size=1, stride=stride, bias=False
-                ),
+                nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=stride, bias=False),
                 nn.BatchNorm2d(out_channels),
             )
         else:
@@ -447,26 +235,9 @@ class CNNTinyImageNet(nn.Module):
             nn.Conv2d(3, 32, kernel_size=3, stride=1, padding=1, bias=False),  # 64x64
             nn.BatchNorm2d(32),
             nn.ReLU(inplace=True),
-
             nn.Conv2d(32, 32, kernel_size=3, stride=1, padding=1, bias=False),  # [B, 32, 64, 64]
             nn.BatchNorm2d(32),
             nn.ReLU(inplace=True),
-
-            # nn.Conv2d(32, 32, kernel_size=3, stride=1, padding=1, bias=False),  # [B, 32, 64, 64]
-            # nn.BatchNorm2d(32),
-            # nn.ReLU(inplace=True),
-            #
-            # nn.Conv2d(32, 32, kernel_size=3, stride=1, padding=1, bias=False),  # [B, 32, 64, 64]
-            # nn.BatchNorm2d(32),
-            # nn.ReLU(inplace=True),
-            #
-            # nn.Conv2d(32, 32, kernel_size=3, stride=1, padding=1, bias=False),  # [B, 32, 64, 64]
-            # nn.BatchNorm2d(32),
-            # nn.ReLU(inplace=True),
-            #
-            # nn.Conv2d(32, 32, kernel_size=3, stride=1, padding=1, bias=False),  # [B, 32, 64, 64]
-            # nn.BatchNorm2d(32),
-            # nn.ReLU(inplace=True),
         )
 
         # Stage 1: 32 channels, spatial 64x64 -> 32x32
@@ -516,8 +287,9 @@ class CNNTinyImageNet(nn.Module):
         return constants.ModelTypes.CNN_TINY_IMAGENET
 
 
-def split_to_extractor_and_classifier(_model: nn.Module, _model_params: OrderedDict, _dataset_name: str) -> \
-        Tuple[OrderedDict, OrderedDict]:
+def split_to_extractor_and_classifier(
+    _model: nn.Module, _model_params: OrderedDict, _dataset_name: str
+) -> Tuple[OrderedDict, OrderedDict]:
     """
     Split the model/model parameters into feature extractor and classifier parts. The feature extractor includes all layers except the
     final fully connected layer (fc2), while the classifier includes only the final fully connected layer.
@@ -530,35 +302,60 @@ def split_to_extractor_and_classifier(_model: nn.Module, _model_params: OrderedD
         _model_params = _model.state_dict()
 
     if _dataset_name in [constants.DatasetNames.MNIST, constants.DatasetNames.F_MNIST]:
-        extractor_params = OrderedDict((k, v) for k, v in _model_params.items() if
-                                       not (k.startswith("fc2.")))
+        extractor_params = OrderedDict(
+            (k, v) for k, v in _model_params.items() if not (k.startswith("fc2."))
+        )
         classifier_params = OrderedDict(
-            (k, v) for k, v in _model_params.items() if (k.startswith("fc2.")))
+            (k, v) for k, v in _model_params.items() if (k.startswith("fc2."))
+        )
     elif _dataset_name in [constants.DatasetNames.CIFAR_10, constants.DatasetNames.CIFAR_100]:
-        extractor_params = OrderedDict((k, v) for k, v in _model_params.items() if
-                                       not (k.startswith("fc2.") or k.startswith("fc1.")))
+        extractor_params = OrderedDict(
+            (k, v)
+            for k, v in _model_params.items()
+            if not (k.startswith("fc2.") or k.startswith("fc1."))
+        )
         classifier_params = OrderedDict(
-            (k, v) for k, v in _model_params.items() if (k.startswith("fc2.") or k.startswith("fc1.")))
+            (k, v)
+            for k, v in _model_params.items()
+            if (k.startswith("fc2.") or k.startswith("fc1."))
+        )
     elif _dataset_name in [constants.DatasetNames.TINY_IMAGENET_200]:
-        extractor_params = OrderedDict((k, v) for k, v in _model_params.items() if
-                                       not (k.startswith("fc3.") or k.startswith("fc2.") or k.startswith("fc1.")))
+        extractor_params = OrderedDict(
+            (k, v)
+            for k, v in _model_params.items()
+            if not (k.startswith("fc3.") or k.startswith("fc2.") or k.startswith("fc1."))
+        )
         classifier_params = OrderedDict(
-            (k, v) for k, v in _model_params.items() if
-            (k.startswith("fc3.") or k.startswith("fc2.") or k.startswith("fc1.")))
+            (k, v)
+            for k, v in _model_params.items()
+            if (k.startswith("fc3.") or k.startswith("fc2.") or k.startswith("fc1."))
+        )
     else:
-        raise ValueError(f"Unsupported dataset name for splitting model parameters: {_dataset_name}")
+        raise ValueError(
+            f"Unsupported dataset name for splitting model parameters: {_dataset_name}"
+        )
 
     return extractor_params, classifier_params
 
 
-def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset: DataLoader,
-                           _server_model_params: OrderedDict, _drifted_client_indices: List[int], _client_id,
-                           drift_recovery_method, _epochs: int, _mini_batch_size: int,
-                           _dataset_name: str, _learning_rate: float = 0.001, _rate_observer=None) -> OrderedDict:
+def fedau_clientside_train(
+    _model: nn.Module,
+    _dataset: DataLoader,
+    _aux_dataset: DataLoader,
+    _server_model_params: OrderedDict,
+    _drifted_client_indices: List[int],
+    _client_id,
+    drift_recovery_method,
+    _epochs: int,
+    _mini_batch_size: int,
+    _dataset_name: str,
+    _learning_rate: float = 0.001,
+    _rate_observer=None,
+) -> OrderedDict:
     """
-    Performs clients dei training operations of the FedAU algorithm, following [2]. 
+    Performs clients dei training operations of the FedAU algorithm, following [2].
     This includes training the (1) learning module and (2) auxiliary module
-    
+
     [2] Implementation of FedAU algorithm following the paper: [2]H. Gu, G. Zhu, J. Zhang, X. Zhao, Y. Han, L. Fan and
     Q. Yang, “Unlearning during Learning: An Efficient Federated Machine Unlearning Method,” in
     Proceedings of the 33rd International Joint Conference on Artificial Intelligence (IJCAI-24)
@@ -580,27 +377,50 @@ def fedau_clientside_train(_model: nn.Module, _dataset: DataLoader, _aux_dataset
         train(_model, _dataset, _epochs=_epochs, lr=_learning_rate, rate_observer=_rate_observer)
     else:
         # FedAU: Learning module training
-        learning_model_train(_model, _dataset, _server_model_params, _epochs=_epochs, _learning_rate=_learning_rate,
-                             _rate_observer=_rate_observer)
+        learning_model_train(
+            _model,
+            _dataset,
+            _server_model_params,
+            _epochs=_epochs,
+            _learning_rate=_learning_rate,
+            _rate_observer=_rate_observer,
+        )
 
     # Normalize drifted client IDs to a set of integers for both synchronous and asynchronous cases
     drifted_client_ids = set(
         _drifted_client_indices
         if not _drifted_client_indices or isinstance(_drifted_client_indices[0], int)
-        else (_client_id for _client_cluster in _drifted_client_indices for _client_id in _client_cluster)
+        else (
+            _client_id
+            for _client_cluster in _drifted_client_indices
+            for _client_id in _client_cluster
+        )
     )
 
     # FedAU: Auxiliary module training, only for drifted clients #TODO: implement: drift detection/trusted clients
     if _client_id in drifted_client_ids:
-        return auxiliary_model_train(_model, _aux_dataset, _server_model_params, _epochs=_epochs,
-                                     _batch_size=_mini_batch_size, _dataset_name=_dataset_name,
-                                     _learning_rate=_learning_rate, _rate_observer=_rate_observer)
+        return auxiliary_model_train(
+            _model,
+            _aux_dataset,
+            _server_model_params,
+            _epochs=_epochs,
+            _batch_size=_mini_batch_size,
+            _dataset_name=_dataset_name,
+            _learning_rate=_learning_rate,
+            _rate_observer=_rate_observer,
+        )
 
     return None
 
 
-def learning_model_train(_model: nn.Module, _dataset: DataLoader, _server_model_params: OrderedDict,
-                         _epochs: int, _learning_rate: float = 0.001, _rate_observer=None) -> None:
+def learning_model_train(
+    _model: nn.Module,
+    _dataset: DataLoader,
+    _server_model_params: OrderedDict,
+    _epochs: int,
+    _learning_rate: float = 0.001,
+    _rate_observer=None,
+) -> None:
     """
     Trains the learning model (client side), following [2].
     :param _model: Core learning model
@@ -618,9 +438,17 @@ def learning_model_train(_model: nn.Module, _dataset: DataLoader, _server_model_
     train(_model, _dataset, _epochs, lr=_learning_rate, rate_observer=_rate_observer)
 
 
-def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_model_params: OrderedDict, _epochs: int,
-                          _batch_size: int, _dataset_name: str, _verbose: bool = False,
-                          _learning_rate: float = 0.001, _rate_observer=None) -> OrderedDict:
+def auxiliary_model_train(
+    _model: nn.Module,
+    _aux_dataset: DataLoader,
+    _server_model_params: OrderedDict,
+    _epochs: int,
+    _batch_size: int,
+    _dataset_name: str,
+    _verbose: bool = False,
+    _learning_rate: float = 0.001,
+    _rate_observer=None,
+) -> OrderedDict:
     """
     Trains the auxiliary model (client side), following [2].
     Then the classifier parameters of the auxiliary model are extracted and assigned to the
@@ -668,17 +496,33 @@ def auxiliary_model_train(_model: nn.Module, _aux_dataset: DataLoader, _server_m
         raise ValueError(f"Unsupported model type for auxiliary model training: {model_type}")
 
     # Train the auxiliary model using auxiliary data; drifted samples are re-labeled using random labels
-    train(aux_model, _aux_dataset, _epochs=_epochs, verbose=_verbose, lr=_learning_rate,
-          rate_observer=_rate_observer, rate_stage='auxiliary')
+    train(
+        aux_model,
+        _aux_dataset,
+        _epochs=_epochs,
+        verbose=_verbose,
+        lr=_learning_rate,
+        rate_observer=_rate_observer,
+        rate_stage='auxiliary',
+    )
 
     # get the classifier of the auxiliary module
-    _, _auxiliary_classifier_params = split_to_extractor_and_classifier(aux_model, None, _dataset_name)
+    _, _auxiliary_classifier_params = split_to_extractor_and_classifier(
+        aux_model, None, _dataset_name
+    )
 
     return _auxiliary_classifier_params
 
 
-def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_size: int,
-                _verbose: bool = False, _step_multiplier: float = 1.0, _rate_observer=None) -> None:
+def rapid_train(
+    _model: nn.Module,
+    _dataset: DataLoader,
+    _epochs: int,
+    _batch_size: int,
+    _verbose: bool = False,
+    _step_multiplier: float = 1.0,
+    _rate_observer=None,
+) -> None:
     """
     Train a model using a manual rapid-retraining style update (RRT-like).
     [1] Y. Liu, L. Xu, X. Yuan, C. Wang, and B. Li, “The Right to be Forgotten in Federated Learning: An Efficient
@@ -708,8 +552,14 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
     :return: None
     """
 
-    def get_weighed_sum(_current_grad: torch.Tensor, _all_gradients: List[Dict[nn.Parameter, torch.Tensor]],
-                        _beta: float, _t: int, _param: torch.nn.Parameter, _power: int = 1) -> torch.Tensor:
+    def get_weighed_sum(
+        _current_grad: torch.Tensor,
+        _all_gradients: List[Dict[nn.Parameter, torch.Tensor]],
+        _beta: float,
+        _t: int,
+        _param: torch.nn.Parameter,
+        _power: int = 1,
+    ) -> torch.Tensor:
         """
         Compute an exponentially weighted sum of current and past gradients for a parameter.
 
@@ -734,7 +584,7 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
         weighed_sum = 0
         for i in range(_t):
             if _t == i + 1:
-                weighed_sum += (_beta ** (_t - (i + 1))) * (_current_grad ** _power)
+                weighed_sum += (_beta ** (_t - (i + 1))) * (_current_grad**_power)
             else:
                 weighed_sum += (_beta ** (_t - (i + 1))) * (_all_gradients[i][_param] ** _power)
 
@@ -797,13 +647,15 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
 
                     # calculates new weights using the existing gradients and Lie et. al.[1]'s approximation of RRT
                     weighed_sum_beta1 = get_weighed_sum(param.grad, all_gradients, beta1, t, param)
-                    weighed_sum_beta2 = get_weighed_sum(param.grad, all_gradients, beta1, t, param, 4)
+                    weighed_sum_beta2 = get_weighed_sum(
+                        param.grad, all_gradients, beta1, t, param, 4
+                    )
 
                     # calculates first (m_t) and second (v_t) moment estimates
                     # m_t - exponentially weighted moving average of gradients
                     # v_t - exponentially weighted moving average of squared Hessian-diagonal terms
-                    m_t = ((1 - beta1) * weighed_sum_beta1) / (1 - beta1 ** t)
-                    v_t = torch.sqrt(((1 - beta2) * weighed_sum_beta2) / (1 - beta2 ** t))
+                    m_t = ((1 - beta1) * weighed_sum_beta1) / (1 - beta1**t)
+                    v_t = torch.sqrt(((1 - beta2) * weighed_sum_beta2) / (1 - beta2**t))
 
                     with torch.no_grad():
                         param -= _step_multiplier * (m_t / (v_t + epsilon)) / _batch_size
@@ -823,8 +675,15 @@ def rapid_train(_model: nn.Module, _dataset: DataLoader, _epochs: int, _batch_si
             print(f"Train Epoch {epoch + 1}: train loss {epoch_loss}, accuracy {epoch_acc}")
 
 
-def train(_model: nn.Module, _dataset: DataLoader, _epochs: int, verbose=False, lr=0.001,
-          rate_observer=None, rate_stage='learning') -> None:
+def train(
+    _model: nn.Module,
+    _dataset: DataLoader,
+    _epochs: int,
+    verbose=False,
+    lr=0.001,
+    rate_observer=None,
+    rate_stage='learning',
+) -> None:
     """
     Train the network on the training set.
     :param _model: The model to train
@@ -935,7 +794,9 @@ def test(_model: nn.Module, _dataset: DataLoader) -> Tuple[float, float]:
     return loss, accuracy
 
 
-def test_subset_class_accuracy(_model: nn.Module, _dataset: DataLoader, target_classes: set) -> Tuple[float, float]:
+def test_subset_class_accuracy(
+    _model: nn.Module, _dataset: DataLoader, target_classes: set
+) -> Tuple[float, float]:
     """
     Evaluate the model's accuracy on a subset of classes in the test set.
     :param _model: The model to evaluate
@@ -986,7 +847,9 @@ def set_parameters(_model: nn.Module, parameters: OrderedDict, _strict=True) -> 
     _, _ = _model.load_state_dict(parameters, strict=_strict)
 
 
-def set_parameters_ema(_model: nn.Module, parameters: OrderedDict, alpha_value: float, _strict: bool = True) -> None:
+def set_parameters_ema(
+    _model: nn.Module, parameters: OrderedDict, alpha_value: float, _strict: bool = True
+) -> None:
     """
     Set model parameters using EMA update:
         new = alpha * old + (1 - alpha) * incoming

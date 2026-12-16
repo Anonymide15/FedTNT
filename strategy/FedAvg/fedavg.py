@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 19-10-2024
 Version: 1.0
 """
+
 from typing import List, OrderedDict, Dict
 
 import torch
@@ -19,9 +20,13 @@ class FedAvg:
     def __init__(self, strategy_name: str):
         self.strategy_name = strategy_name
 
-    def aggregate_models(self, server_model: nn.Module, client_model_params_dict: Dict[str, OrderedDict],
-                         client_model_params_list: List[OrderedDict] = None,
-                         client_sample_counts_dict: Dict[int, int] = None) -> None:
+    def aggregate_models(
+        self,
+        server_model: nn.Module,
+        client_model_params_dict: Dict[str, OrderedDict],
+        client_model_params_list: List[OrderedDict] = None,
+        client_sample_counts_dict: Dict[int, int] = None,
+    ) -> None:
         """
         Aggregate the client models to the global model, using weighted averaging, and returns the new aggregated model.
         :param server_model: The server (edge or global) model
@@ -47,7 +52,7 @@ class FedAvg:
             # Build a sample-count tensor in the same order as client_model_params_list.
             sample_counts = torch.tensor(
                 [client_sample_counts_dict[client_id] for client_id in client_ids],
-                dtype=torch.float32
+                dtype=torch.float32,
             )
             # Normalize local data sizes into FedAvg aggregation weights.
             total_samples = sample_counts.sum()
@@ -56,19 +61,25 @@ class FedAvg:
             aggregation_weights = sample_counts / total_samples
         else:
             # Equal weighting keeps the previous behavior for paths without client sample counts.
-            aggregation_weights = torch.ones(len(client_model_params_list), dtype=torch.float32) / len(
-                client_model_params_list)
+            aggregation_weights = torch.ones(
+                len(client_model_params_list), dtype=torch.float32
+            ) / len(client_model_params_list)
 
         # Start from a copy of the server parameters, then replace each tensor with its aggregate.
         updated_server_model_params = server_model_params.copy()
         for key in updated_server_model_params.keys():
-        # for key in model_keys:
+            # for key in model_keys:
             # Previous simple averaging of weights:
             # updated_server_model_params[key] = torch.stack(
             #     [client_model_params[key].float() for client_model_params in client_model_params_list], 0).mean(0)
             # Stack the same parameter tensor from every participating client.
             parameter_stack = torch.stack(
-                [client_model_params[key].float() for client_model_params in client_model_params_list], 0)
+                [
+                    client_model_params[key].float()
+                    for client_model_params in client_model_params_list
+                ],
+                0,
+            )
             # Move weights to the parameter tensor device before multiplying.
             parameter_weights = aggregation_weights.to(parameter_stack.device)
             # Broadcast one scalar aggregation weight across every parameter tensor dimension.
@@ -81,6 +92,6 @@ class FedAvg:
 
 
 def aggregator_fn():
-    """ Returns an instance of the FedAvg aggregation strategy """
+    """Returns an instance of the FedAvg aggregation strategy"""
     _strategy = FedAvg(strategy_name=constants.RecoveryAlgorithm.FEDAVG)
     return _strategy

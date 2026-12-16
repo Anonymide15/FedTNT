@@ -9,6 +9,7 @@ Author: Anonymous
 Date: 19-05-2026
 Version: 1.0
 """
+
 import copy
 import math
 from itertools import combinations
@@ -33,7 +34,9 @@ def get_client_sample_counts(clients: List) -> torch.Tensor:
     sample_counts = []
     for client in clients:
         if not hasattr(client, 'local_trainset'):
-            raise AttributeError("FedCollab sample-count extraction expects clients to have 'local_trainset'.")
+            raise AttributeError(
+                "FedCollab sample-count extraction expects clients to have 'local_trainset'."
+            )
         sample_counts.append(len(client.local_trainset))
 
     return torch.tensor(sample_counts, dtype=torch.float32)
@@ -68,11 +71,15 @@ def compute_label_distribution_distance(clients: List, num_classes: int) -> torc
     label_distributions = []
     for client in clients:
         if not hasattr(client, 'local_trainset'):
-            raise AttributeError("FedCollab label-distance extraction expects clients to have 'local_trainset'.")
+            raise AttributeError(
+                "FedCollab label-distance extraction expects clients to have 'local_trainset'."
+            )
 
         labels = _extract_labels(client.local_trainset)
         if labels.numel() == 0:
-            raise ValueError("FedCollab label-distribution distance cannot use an empty client dataset.")
+            raise ValueError(
+                "FedCollab label-distribution distance cannot use an empty client dataset."
+            )
         if torch.any(labels < 0) or torch.any(labels >= num_classes):
             raise ValueError("FedCollab label values must be in [0, num_classes).")
 
@@ -86,11 +93,20 @@ def compute_label_distribution_distance(clients: List, num_classes: int) -> torc
     return distance_matrix
 
 
-def compute_discriminator_distance(clients: List, num_classes: int, divergence: str = 'C',
-                                   model_type: str = 'mlp', rounds: int = 100, iters: int = 1,
-                                   batch_size: int = 32, lr: float = 0.01, optimizer_name: str = 'sgd',
-                                   eval_rounds: int = 10, early_stop: int = -1,
-                                   device: torch.device = None) -> torch.Tensor:
+def compute_discriminator_distance(
+    clients: List,
+    num_classes: int,
+    divergence: str = 'C',
+    model_type: str = 'mlp',
+    rounds: int = 100,
+    iters: int = 1,
+    batch_size: int = 32,
+    lr: float = 0.01,
+    optimizer_name: str = 'sgd',
+    eval_rounds: int = 10,
+    early_stop: int = -1,
+    device: torch.device = None,
+) -> torch.Tensor:
     """
     Estimate pairwise client divergence by training binary domain discriminators.
     :param clients: List of federated clients.
@@ -133,26 +149,43 @@ def compute_discriminator_distance(clients: List, num_classes: int, divergence: 
         best_metric = -math.inf
         rounds_no_improve = 0
 
-        loader_i = DataLoader(clients[client_i_idx].local_trainset, batch_size=batch_size, shuffle=True)
-        loader_j = DataLoader(clients[client_j_idx].local_trainset, batch_size=batch_size, shuffle=True)
+        loader_i = DataLoader(
+            clients[client_i_idx].local_trainset, batch_size=batch_size, shuffle=True
+        )
+        loader_j = DataLoader(
+            clients[client_j_idx].local_trainset, batch_size=batch_size, shuffle=True
+        )
 
         state_g = copy.deepcopy(initial_state)
         for round_idx in range(rounds):
             state_i = _train_discriminator_local(
-                estimator, state_g, loader_i, domain_id=0, num_iters=iters, lr=lr,
-                optimizer_name=optimizer_name, device=device
+                estimator,
+                state_g,
+                loader_i,
+                domain_id=0,
+                num_iters=iters,
+                lr=lr,
+                optimizer_name=optimizer_name,
+                device=device,
             )
             state_j = _train_discriminator_local(
-                estimator, state_g, loader_j, domain_id=1, num_iters=iters, lr=lr,
-                optimizer_name=optimizer_name, device=device
+                estimator,
+                state_g,
+                loader_j,
+                domain_id=1,
+                num_iters=iters,
+                lr=lr,
+                optimizer_name=optimizer_name,
+                device=device,
             )
             state_g = _average_state_dicts(state_i, state_j)
 
             if round_idx % eval_rounds == 0:
                 estimator.load_state_dict(state_g, strict=True)
-                metric = (
-                    _evaluate_discriminator_accuracy(estimator, loader_i, domain_id=0, device=device)
-                    + _evaluate_discriminator_accuracy(estimator, loader_j, domain_id=1, device=device)
+                metric = _evaluate_discriminator_accuracy(
+                    estimator, loader_i, domain_id=0, device=device
+                ) + _evaluate_discriminator_accuracy(
+                    estimator, loader_j, domain_id=1, device=device
                 )
                 if metric > best_metric:
                     best_metric = metric
@@ -164,10 +197,9 @@ def compute_discriminator_distance(clients: List, num_classes: int, divergence: 
 
         if best_metric == -math.inf:
             estimator.load_state_dict(state_g, strict=True)
-            best_metric = (
-                _evaluate_discriminator_accuracy(estimator, loader_i, domain_id=0, device=device)
-                + _evaluate_discriminator_accuracy(estimator, loader_j, domain_id=1, device=device)
-            )
+            best_metric = _evaluate_discriminator_accuracy(
+                estimator, loader_i, domain_id=0, device=device
+            ) + _evaluate_discriminator_accuracy(estimator, loader_j, domain_id=1, device=device)
 
         # Upstream stores 1/2 divergence as summed balanced accuracy minus one.
         distance = max(0.0, float(best_metric - 1.0))
@@ -229,9 +261,16 @@ def evaluate_collaboration(choice, distance_matrix, total_samples, beta, c) -> t
     return c * gen_errors + shift_errors
 
 
-def solve_collaboration_structure(distance_matrix, total_samples, beta, c, max_iter: int = 100,
-                                  restarts: int = 100, seed: int = 0, shuffle: bool = True) -> Tuple[
-    torch.Tensor, torch.Tensor, List]:
+def solve_collaboration_structure(
+    distance_matrix,
+    total_samples,
+    beta,
+    c,
+    max_iter: int = 100,
+    restarts: int = 100,
+    seed: int = 0,
+    shuffle: bool = True,
+) -> Tuple[torch.Tensor, torch.Tensor, List]:
     """
     Solve FedCollab's discrete collaboration structure using the original greedy local-search pattern.
     :param distance_matrix: Pairwise client divergence/distance matrix.
@@ -268,7 +307,7 @@ def solve_collaboration_structure(distance_matrix, total_samples, beta, c, max_i
             c=c,
             max_iter=max_iter,
             shuffle=shuffle,
-            generator=generator
+            generator=generator,
         )
         if best_error is None or error < best_error:
             best_choice = choice.clone()
@@ -294,8 +333,15 @@ def choice_to_coalitions(choice) -> List[List[int]]:
     return coalitions
 
 
-def _discrete_solver(distance_matrix, total_samples, beta, c, max_iter: int, shuffle: bool,
-                     generator: torch.Generator) -> Tuple[torch.Tensor, torch.Tensor, List[float]]:
+def _discrete_solver(
+    distance_matrix,
+    total_samples,
+    beta,
+    c,
+    max_iter: int,
+    shuffle: bool,
+    generator: torch.Generator,
+) -> Tuple[torch.Tensor, torch.Tensor, List[float]]:
     """
     Internal implementation of the original FedCollab discrete solver.
     """
@@ -334,7 +380,9 @@ def _discrete_solver(distance_matrix, total_samples, beta, c, max_iter: int, shu
         if early_stop:
             break
 
-    error = _reduce_objective(evaluate_collaboration(choice, distance_matrix, total_samples, beta, c))
+    error = _reduce_objective(
+        evaluate_collaboration(choice, distance_matrix, total_samples, beta, c)
+    )
 
     return choice, error, log
 
@@ -425,9 +473,16 @@ def _get_sample_shape(dataset) -> Tuple[int, ...]:
     return tuple(sample.shape)
 
 
-def _train_discriminator_local(model: nn.Module, initial_state: OrderedDict, loader: DataLoader, domain_id: int,
-                               num_iters: int, lr: float, optimizer_name: str,
-                               device: torch.device) -> OrderedDict:
+def _train_discriminator_local(
+    model: nn.Module,
+    initial_state: OrderedDict,
+    loader: DataLoader,
+    domain_id: int,
+    num_iters: int,
+    lr: float,
+    optimizer_name: str,
+    device: torch.device,
+) -> OrderedDict:
     model.load_state_dict(initial_state, strict=True)
     model.train()
     optimizer = _create_discriminator_optimizer(model, optimizer_name, lr)
@@ -454,8 +509,9 @@ def _train_discriminator_local(model: nn.Module, initial_state: OrderedDict, loa
     return copy.deepcopy(model.state_dict())
 
 
-def _evaluate_discriminator_accuracy(model: nn.Module, loader: DataLoader, domain_id: int,
-                                     device: torch.device) -> float:
+def _evaluate_discriminator_accuracy(
+    model: nn.Module, loader: DataLoader, domain_id: int, device: torch.device
+) -> float:
     model.eval()
     correct = 0
     total = 0
@@ -493,8 +549,12 @@ class FedCollab:
         self.strategy_name = strategy_name
         self.fedavg = FedAvg(constants.RecoveryAlgorithm.FEDAVG)
 
-    def aggregate_models(self, server_model: nn.Module, client_model_params_dict: Dict[str, OrderedDict],
-                         client_model_params_list: List[OrderedDict] = None) -> None:
+    def aggregate_models(
+        self,
+        server_model: nn.Module,
+        client_model_params_dict: Dict[str, OrderedDict],
+        client_model_params_list: List[OrderedDict] = None,
+    ) -> None:
         """
         Aggregate client models using the current FedCollab fallback behavior.
 
@@ -506,10 +566,16 @@ class FedCollab:
         :param client_model_params_list: Optional list of client model parameters.
         :return: None
         """
-        self.fedavg.aggregate_models(server_model, client_model_params_dict, client_model_params_list)
+        self.fedavg.aggregate_models(
+            server_model, client_model_params_dict, client_model_params_list
+        )
 
-    def aggregate_models_weighted(self, server_model: nn.Module, client_model_params_dict: Dict[str, OrderedDict],
-                                  client_sample_counts_dict: Dict[int, int]) -> None:
+    def aggregate_models_weighted(
+        self,
+        server_model: nn.Module,
+        client_model_params_dict: Dict[str, OrderedDict],
+        client_sample_counts_dict: Dict[int, int],
+    ) -> None:
         """
         Aggregate coalition client models using sample-count weighted FedAvg.
         :param server_model: The coalition server model to update.
@@ -519,8 +585,7 @@ class FedCollab:
         """
         client_ids = list(client_model_params_dict.keys())
         sample_counts = torch.tensor(
-            [client_sample_counts_dict[client_id] for client_id in client_ids],
-            dtype=torch.float32
+            [client_sample_counts_dict[client_id] for client_id in client_ids], dtype=torch.float32
         )
         total_samples = sample_counts.sum()
         if total_samples <= 0:
@@ -532,7 +597,11 @@ class FedCollab:
 
         for key in updated_server_model_params.keys():
             parameter_stack = torch.stack(
-                [client_model_params[key].float() for client_model_params in client_model_params_list], 0
+                [
+                    client_model_params[key].float()
+                    for client_model_params in client_model_params_list
+                ],
+                0,
             )
             parameter_weights = weights.to(parameter_stack.device)
             updated_server_model_params[key] = (
@@ -543,6 +612,6 @@ class FedCollab:
 
 
 def aggregator_fn():
-    """ Returns an instance of the FedCollab aggregation strategy. """
+    """Returns an instance of the FedCollab aggregation strategy."""
     _strategy = FedCollab(strategy_name=constants.RecoveryAlgorithm.FEDCOLLAB)
     return _strategy

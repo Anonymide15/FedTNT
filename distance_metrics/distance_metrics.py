@@ -11,9 +11,9 @@ from collections import OrderedDict
 from typing import List, Dict, Tuple
 
 
-def compute_euclidean_distance_weights(prev_edge_model: OrderedDict,
-                                       client_model_params_list: List[OrderedDict]) -> Tuple[
-    List[float], List[float], Dict[int, Dict[str, float]]]:
+def compute_euclidean_distance_weights(
+    prev_edge_model: OrderedDict, client_model_params_list: List[OrderedDict]
+) -> Tuple[List[float], List[float], Dict[int, Dict[str, float]]]:
     """
     Computes normalized inverse-euclidean-distance weights for client models relative to the previous edge model.
     :param: prev_edge_model: State dict of the previous global model at the edge server

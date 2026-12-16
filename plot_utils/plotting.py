@@ -5,12 +5,14 @@ Author: Anonymous
 Date: 29-04-2025
 Version: 1.0
 """
+
 from collections import defaultdict, Counter
 import os
 from typing import List, Tuple, Dict
 
 import matplotlib
-matplotlib.use("Agg")   # headless tkinter for linux server environments
+
+matplotlib.use("Agg")  # headless tkinter for linux server environments
 
 # matplotlib.use('TkAgg')  # Or 'TkAgg', 'Qt5Agg', etc. Use this in windowed environments
 import matplotlib.pyplot as plt
@@ -24,7 +26,9 @@ from data.dataset_loader import get_dataset_classnames_from_indices
 from federated_network.client import Client
 
 
-def plot_client_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file_save_path=None) -> None:
+def plot_client_performance_vs_rounds(
+    loss_and_accuracy: List[List[Tuple]], file_save_path=None
+) -> None:
     """
     Plot the loss of the models against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the loss and accuracy of the models for each client
@@ -63,21 +67,31 @@ def plot_client_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file
     if file_save_path is None:
         file_save_path = constants.Paths.PLOT_SAVE_PATH
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.LOSS,
-                            constants.Plots.CLIENT_LOSS_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.CLIENT_LOSS_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.LOSS,
+        constants.Plots.CLIENT_LOSS_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.CLIENT_LOSS_VS_ROUNDS_PNG,
+    )
 
     # Plot the accuracy of each client against the number of rounds
     plt.figure()  # Create a new figure for accuracy
     for client_id, accuracies in enumerate(all_clients_accuracies):
         plt.plot(accuracies, label=f'Client {client_id}')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.ACCURACY,
-                            constants.Plots.CLIENT_ACCURACY_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.CLIENT_ACCURACY_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.ACCURACY,
+        constants.Plots.CLIENT_ACCURACY_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.CLIENT_ACCURACY_VS_ROUNDS_PNG,
+    )
 
 
-def plot_server_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file_save_path=None) -> None:
+def plot_server_performance_vs_rounds(
+    loss_and_accuracy: List[List[Tuple]], file_save_path=None
+) -> None:
     """
     Plot the loss and accuracy of the server model against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the loss and accuracy of the models for each client
@@ -106,7 +120,9 @@ def plot_server_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file
             server_accuracies = []
             for round_index in range(len(loss_and_accuracy)):
                 server_losses.append(loss_and_accuracy[round_index][level][server_id][LOSS_INDEX])
-                server_accuracies.append(loss_and_accuracy[round_index][level][server_id][ACCURACY_INDEX])
+                server_accuracies.append(
+                    loss_and_accuracy[round_index][level][server_id][ACCURACY_INDEX]
+                )
             level_server_losses.append(server_losses)
             level_server_accuracies.append(server_accuracies)
         all_server_losses.append(level_server_losses)
@@ -121,9 +137,13 @@ def plot_server_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file
     if file_save_path is None:
         file_save_path = constants.Paths.PLOT_SAVE_PATH
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.LOSS,
-                            constants.Plots.SERVER_LOSS_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.SERVER_LOSS_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.LOSS,
+        constants.Plots.SERVER_LOSS_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.SERVER_LOSS_VS_ROUNDS_PNG,
+    )
 
     # Plot the accuracy of each client against the number of rounds
     plt.figure()  # Create a new figure for accuracy
@@ -131,13 +151,18 @@ def plot_server_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file
         for server_id, accuracies in enumerate(all_server_accuracies[level]):
             plt.plot(accuracies, label=f'Level {level} Server {server_id}')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.ACCURACY,
-                            constants.Plots.SERVER_ACCURACY_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.SERVER_ACCURACY_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.ACCURACY,
+        constants.Plots.SERVER_ACCURACY_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.SERVER_ACCURACY_VS_ROUNDS_PNG,
+    )
 
 
-def plot_client_avg_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], is_synchronous: bool,
-                                          file_save_path=None) -> None:
+def plot_client_avg_performance_vs_rounds(
+    loss_and_accuracy: List[List[Tuple]], is_synchronous: bool, file_save_path=None
+) -> None:
     """
     Plot the average loss and accuracy of the clients against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the average loss and accuracy of the all client models for each
@@ -165,21 +190,31 @@ def plot_client_avg_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], 
     if file_save_path is None:
         file_save_path = constants.Paths.PLOT_SAVE_PATH
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.LOSS,
-                            constants.Plots.CLIENT_AVG_LOSS_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.CLIENT_AVG_LOSS_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.LOSS,
+        constants.Plots.CLIENT_AVG_LOSS_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.CLIENT_AVG_LOSS_VS_ROUNDS_PNG,
+    )
 
     # Plot the average accuracy of the clients against the number of rounds
     plt.figure()  # Create a new figure for accuracy
     plt.plot(non_drifted_client_avg_accuracies, label='Average Client Accuracy')
     plt.plot(drifted_client_avg_accuracies, label='Average Drifted Client Accuracy')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.ACCURACY,
-                            constants.Plots.CLIENT_AVG_ACCURACY_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.CLIENT_AVG_ACCURACY_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.ACCURACY,
+        constants.Plots.CLIENT_AVG_ACCURACY_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.CLIENT_AVG_ACCURACY_VS_ROUNDS_PNG,
+    )
 
 
-def plot_server_lvl_avg_performance_vs_rounds(loss_and_accuracy: List[List[Tuple]], file_save_path=None) -> None:
+def plot_server_lvl_avg_performance_vs_rounds(
+    loss_and_accuracy: List[List[Tuple]], file_save_path=None
+) -> None:
     """
     Plot the average loss and accuracy of the server models for each level against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the average loss and accuracy of the models for each round of
@@ -208,21 +243,31 @@ def plot_server_lvl_avg_performance_vs_rounds(loss_and_accuracy: List[List[Tuple
     if file_save_path is None:
         file_save_path = constants.Paths.PLOT_SAVE_PATH
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.LOSS,
-                            constants.Plots.SERVER_LEVEL_AVG_LOSS_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.SERVER_LEVEL_AVG_LOSS_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.LOSS,
+        constants.Plots.SERVER_LEVEL_AVG_LOSS_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.SERVER_LEVEL_AVG_LOSS_VS_ROUNDS_PNG,
+    )
 
     # Plot the average accuracy of the server against the number of rounds
     plt.figure()  # Create a new figure for accuracy
     for level in range(num_level):
         plt.plot(server_avg_accuracies[level], label=f'Level {level} Average Server Accuracy')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.ACCURACY,
-                            constants.Plots.SERVER_LEVEL_AVG_ACCURACY_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.SERVER_LEVEL_AVG_ACCURACY_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.ACCURACY,
+        constants.Plots.SERVER_LEVEL_AVG_ACCURACY_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.SERVER_LEVEL_AVG_ACCURACY_VS_ROUNDS_PNG,
+    )
 
 
-def plot_server_overall_avg_performance_vs_rounds(loss_and_accuracy: List[Tuple], file_save_path=None) -> None:
+def plot_server_overall_avg_performance_vs_rounds(
+    loss_and_accuracy: List[Tuple], file_save_path=None
+) -> None:
     """
     Plot the average loss and accuracy of the total server against the number of training rounds
     :param loss_and_accuracy: List of tuples containing the average loss and accuracy of the models for each round of
@@ -241,21 +286,30 @@ def plot_server_overall_avg_performance_vs_rounds(loss_and_accuracy: List[Tuple]
     if file_save_path is None:
         file_save_path = constants.Paths.PLOT_SAVE_PATH
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.LOSS,
-                            constants.Plots.SERVER_OVERALL_AVG_LOSS_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.SERVEr_OVERALL_AVG_LOSS_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.LOSS,
+        constants.Plots.SERVER_OVERALL_AVG_LOSS_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.SERVEr_OVERALL_AVG_LOSS_VS_ROUNDS_PNG,
+    )
 
     # Plot the average accuracy of the server against the number of rounds
     plt.figure()  # Create a new figure for accuracy
     plt.plot(server_avg_accuracies, label='Average Server Accuracy')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.ACCURACY,
-                            constants.Plots.SERVER_OVERALL_AVG_ACCURACY_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.SERVER_OVERALL_AVG_ACCURACY_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.ACCURACY,
+        constants.Plots.SERVER_OVERALL_AVG_ACCURACY_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.SERVER_OVERALL_AVG_ACCURACY_VS_ROUNDS_PNG,
+    )
 
 
-def plot_client_distance_vs_rounds(client_model_distance: List[Dict[int, float]],
-                                   file_save_path: str = None) -> None:
+def plot_client_distance_vs_rounds(
+    client_model_distance: List[Dict[int, float]], file_save_path: str = None
+) -> None:
     """
     Plot the L2 distance of the client-model-weights from the edge-server-model-weights against the number of training
     rounds
@@ -274,13 +328,18 @@ def plot_client_distance_vs_rounds(client_model_distance: List[Dict[int, float]]
     for client_id, distance in _client_distances.items():
         plt.plot(distance, label=f'Client {client_id}')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.L2_DISTANCE,
-                            constants.Plots.CLIENT_EDGE_SERVER_DISTANCE_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.CLIENT_EDGE_SERVER_DISTANCE_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.L2_DISTANCE,
+        constants.Plots.CLIENT_EDGE_SERVER_DISTANCE_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.CLIENT_EDGE_SERVER_DISTANCE_VS_ROUNDS_PNG,
+    )
 
 
-def plot_client_layer_distance_vs_rounds(client_layer_distance: List[Dict[int, Dict[str, Tensor]]],
-                                         file_save_path: str = None) -> None:
+def plot_client_layer_distance_vs_rounds(
+    client_layer_distance: List[Dict[int, Dict[str, Tensor]]], file_save_path: str = None
+) -> None:
     """
     Plot the L2 distance of the individual layers of the client-model from the corresponding layer of the
     edge-server-model-weights against the number of training rounds
@@ -305,9 +364,13 @@ def plot_client_layer_distance_vs_rounds(client_layer_distance: List[Dict[int, D
         for key, distance in distance_dict.items():
             plt.plot(distance, label=f'Client {client_id} Layer {key}')
 
-    configure_and_save_plot(plt, constants.Plots.NUMBER_OF_ROUNDS, constants.Plots.L2_DISTANCE,
-                            constants.Plots.CLIENT_SERVER_LAYER_DISTANCE_VS_ROUNDS_TITLE,
-                            file_save_path + constants.Plots.CLIENT_SERVER_LAYER_DISTANCE_VS_ROUNDS_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.NUMBER_OF_ROUNDS,
+        constants.Plots.L2_DISTANCE,
+        constants.Plots.CLIENT_SERVER_LAYER_DISTANCE_VS_ROUNDS_TITLE,
+        file_save_path + constants.Plots.CLIENT_SERVER_LAYER_DISTANCE_VS_ROUNDS_PNG,
+    )
 
 
 def plot_fedcollab_distance_matrix(distance_matrix, file_save_path: str = None) -> None:
@@ -327,9 +390,13 @@ def plot_fedcollab_distance_matrix(distance_matrix, file_save_path: str = None) 
     image = plt.imshow(distance_matrix, cmap='viridis')
     plt.colorbar(image)
 
-    configure_and_save_plot(plt, constants.Plots.CLIENT_ID, constants.Plots.CLIENT_ID,
-                            constants.Plots.FEDCOLLAB_DISTANCE_MATRIX_TITLE,
-                            file_save_path + constants.Plots.FEDCOLLAB_DISTANCE_MATRIX_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.CLIENT_ID,
+        constants.Plots.CLIENT_ID,
+        constants.Plots.FEDCOLLAB_DISTANCE_MATRIX_TITLE,
+        file_save_path + constants.Plots.FEDCOLLAB_DISTANCE_MATRIX_PNG,
+    )
 
 
 def plot_fedcollab_coalition_sizes(coalitions: List[List[int]], file_save_path: str = None) -> None:
@@ -348,13 +415,25 @@ def plot_fedcollab_coalition_sizes(coalitions: List[List[int]], file_save_path: 
     plt.figure()
     plt.bar(coalition_ids, coalition_sizes, color='blue', edgecolor='black')
 
-    configure_and_save_plot(plt, constants.Plots.COALITION, constants.Plots.CLIENT_COUNT,
-                            constants.Plots.FEDCOLLAB_COALITION_SIZES_TITLE,
-                            file_save_path + constants.Plots.FEDCOLLAB_COALITION_SIZES_PNG)
+    configure_and_save_plot(
+        plt,
+        constants.Plots.COALITION,
+        constants.Plots.CLIENT_COUNT,
+        constants.Plots.FEDCOLLAB_COALITION_SIZES_TITLE,
+        file_save_path + constants.Plots.FEDCOLLAB_COALITION_SIZES_PNG,
+    )
 
 
-def configure_and_save_plot(_plt, _x_label, _y_label, _title, _file_path, _legend_handles=None,
-                            _label_rotate=None, _if_grid=None) -> None:
+def configure_and_save_plot(
+    _plt,
+    _x_label,
+    _y_label,
+    _title,
+    _file_path,
+    _legend_handles=None,
+    _label_rotate=None,
+    _if_grid=None,
+) -> None:
     """
     Add labels, title, legend and save the plot and displays it.
     :param _plt: The matplotlib pyplot object.
@@ -404,8 +483,9 @@ def configure_and_save_plot(_plt, _x_label, _y_label, _title, _file_path, _legen
     _plt.close()
 
 
-def plot_dataset_distribution(clients_list: List[Client], _dataset_name: str,
-                              file_save_path: str = None):
+def plot_dataset_distribution(
+    clients_list: List[Client], _dataset_name: str, file_save_path: str = None
+):
     """
     Create and save bar chart for the label counts of the train datasets of a given list of clients.
     :param clients_list: List of Client instances whose dataset distribution needs to be plotted.
@@ -414,7 +494,9 @@ def plot_dataset_distribution(clients_list: List[Client], _dataset_name: str,
     :return: None
     """
     for client in clients_list:
-        sample_labels = [sample[1] for sample in client.local_trainset]  # Extract labels from the dataset
+        sample_labels = [
+            sample[1] for sample in client.local_trainset
+        ]  # Extract labels from the dataset
         distribution = Counter(sample_labels)  # Get the number of samples per label
 
         label_indices, sample_count = list(distribution.keys()), list(distribution.values())
@@ -427,7 +509,11 @@ def plot_dataset_distribution(clients_list: List[Client], _dataset_name: str,
         plt.figure()  # Create a new figure
         plt.bar(labels, sample_count, color='blue', edgecolor='black')
 
-        configure_and_save_plot(plt, constants.Plots.LABELS, constants.Plots.SAMPLES_COUNT,
-                                constants.Plots.LABEL_DISTRIBUTION_TITLE,
-                                file_save_path + constants.Plots.LABEL_DISTRIBUTION_PNG + '_' + str(client.client_id),
-                                _label_rotate=45)
+        configure_and_save_plot(
+            plt,
+            constants.Plots.LABELS,
+            constants.Plots.SAMPLES_COUNT,
+            constants.Plots.LABEL_DISTRIBUTION_TITLE,
+            file_save_path + constants.Plots.LABEL_DISTRIBUTION_PNG + '_' + str(client.client_id),
+            _label_rotate=45,
+        )

@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 09-01-2026
 Version: 1.0
 """
+
 import copy
 from typing import Dict, Any, List
 
@@ -16,8 +17,9 @@ from torch.utils.data import Dataset
 from data.utils import get_random_labels
 
 
-def get_clients_indices_with_drift(_num_client_instances: int, _num_drifted_clients: int, is_synchronous: bool,
-                                   is_random: bool) -> list[Any] | None:
+def get_clients_indices_with_drift(
+    _num_client_instances: int, _num_drifted_clients: int, is_synchronous: bool, is_random: bool
+) -> list[Any] | None:
     """
     Get the list of clients that have drifted data. This function is only applicable for the synchronous drift case.
     :param _num_client_instances: Total number of client instances in the federated network
@@ -36,9 +38,13 @@ def get_clients_indices_with_drift(_num_client_instances: int, _num_drifted_clie
         return list(range(_num_drifted_clients))
 
 
-def cluster_client_indices_by_drift_patterns(_num_client_instances: int, _num_drifted_clients: int,
-                                             drift_group_sizes: list[list[int]], is_synchronous: bool,
-                                             async_drift_specs: Dict) -> list[list[int]]:
+def cluster_client_indices_by_drift_patterns(
+    _num_client_instances: int,
+    _num_drifted_clients: int,
+    drift_group_sizes: list[list[int]],
+    is_synchronous: bool,
+    async_drift_specs: Dict,
+) -> list[list[int]]:
     """
     Arrange client indices into groups (clusters) based on their drift patterns, w.r.t each drift timestep.
     :param _num_client_instances: Total number of client instances in the federated network
@@ -77,8 +83,9 @@ def cluster_client_indices_by_drift_patterns(_num_client_instances: int, _num_dr
 
 # no_grad decorator to avoid tracking in autograd, thereby saving memory and computations
 @torch.no_grad()
-def swap_labels_in_dataset(_dataset, _drifted_sample_indices: List[int],
-                           _class_pair_to_swap: list[tuple[int, int]]):
+def swap_labels_in_dataset(
+    _dataset, _drifted_sample_indices: List[int], _class_pair_to_swap: list[tuple[int, int]]
+):
     """
     Swap labels in a dataset based on the class pairs to swap.
     :param _dataset: Dataset to process
@@ -88,7 +95,9 @@ def swap_labels_in_dataset(_dataset, _drifted_sample_indices: List[int],
     """
     labels = _dataset.targets  # Access dataset labels
 
-    if not _drifted_sample_indices is None:  # only swap labels for the specified drifted sample indices
+    if (
+        not _drifted_sample_indices is None
+    ):  # only swap labels for the specified drifted sample indices
         # Boolean mask for drifted samples
         num_samples = labels.shape[0]
         drift_mask = torch.zeros(num_samples, dtype=torch.bool)
@@ -117,7 +126,9 @@ def swap_labels_in_dataset(_dataset, _drifted_sample_indices: List[int],
     return _dataset.data, _dataset.targets
 
 
-def apply_gradual_rotation(dataset: Dataset, _drifted_sample_indices: List[int], _rotation_angle: int):
+def apply_gradual_rotation(
+    dataset: Dataset, _drifted_sample_indices: List[int], _rotation_angle: int
+):
     """
     Apply gradually increasing rotation drift to a fraction of the images.
     :param dataset: Dataset to process
@@ -145,7 +156,9 @@ def apply_gradual_rotation(dataset: Dataset, _drifted_sample_indices: List[int],
     labels = dataset.targets  # Access dataset labels
     drifted_images = copy.copy(images)
 
-    if not _drifted_sample_indices is None:  # only swap labels for the specified drifted sample indices
+    if (
+        not _drifted_sample_indices is None
+    ):  # only swap labels for the specified drifted sample indices
         for idx in _drifted_sample_indices:
             rotate_image(images, idx, drifted_images)
     else:  # if no specific drifted sample indices are provided, rotate all images
@@ -155,7 +168,9 @@ def apply_gradual_rotation(dataset: Dataset, _drifted_sample_indices: List[int],
     return drifted_images, labels
 
 
-def apply_gradual_incremental_rotation(dataset, _rotation_angle: float, _fraction_rotated: float, seed: int = 42):
+def apply_gradual_incremental_rotation(
+    dataset, _rotation_angle: float, _fraction_rotated: float, seed: int = 42
+):
     """
     Apply rotation gradually and incrementally  to a fraction of the images.
     :param dataset: Dataset to process
@@ -189,8 +204,12 @@ def apply_gradual_incremental_rotation(dataset, _rotation_angle: float, _fractio
     return _drifted_images, _labels
 
 
-def create_auxiliary_dataset(_dataset, _drifted_sample_indices: List[int],
-                             _class_pair_to_swap: list[tuple[int, int]], _is_adopt_drift):
+def create_auxiliary_dataset(
+    _dataset,
+    _drifted_sample_indices: List[int],
+    _class_pair_to_swap: list[tuple[int, int]],
+    _is_adopt_drift,
+):
     """
     Create an auxiliary dataset with swapped samples assigned to random labels for training the auxiliary model.
     :param _dataset: Training dataset to process
@@ -203,9 +222,13 @@ def create_auxiliary_dataset(_dataset, _drifted_sample_indices: List[int],
     _aux_dataset = copy.copy(_dataset)
     _aux_dataset.targets = _dataset.targets.clone()
     aux_labels = _aux_dataset.targets  # Access dataset labels
-    unique_labels = torch.unique(aux_labels).tolist()  # get the list of unique labels in the dataset
+    unique_labels = torch.unique(
+        aux_labels
+    ).tolist()  # get the list of unique labels in the dataset
 
-    if not _drifted_sample_indices is None:  # only swap labels for the specified drifted sample indices
+    if (
+        not _drifted_sample_indices is None
+    ):  # only swap labels for the specified drifted sample indices
         num_samples = aux_labels.shape[0]
         drift_mask = torch.zeros(num_samples, dtype=torch.bool)
         drift_mask[_drifted_sample_indices] = True
@@ -218,17 +241,25 @@ def create_auxiliary_dataset(_dataset, _drifted_sample_indices: List[int],
             indices_b = ((aux_labels == class_b) & target_mask).nonzero(as_tuple=True)[0]
 
             if indices_a.numel() > 0:  # if indices_a is not empty
-                aux_labels[indices_a] = get_random_labels(unique_labels, num_elements=indices_a.numel())
+                aux_labels[indices_a] = get_random_labels(
+                    unique_labels, num_elements=indices_a.numel()
+                )
             if indices_b.numel() > 0:
-                aux_labels[indices_b] = get_random_labels(unique_labels, num_elements=indices_b.numel())
+                aux_labels[indices_b] = get_random_labels(
+                    unique_labels, num_elements=indices_b.numel()
+                )
     else:  # if no specific drifted sample indices are provided, swap labels for all samples belonging to the specified classes
         for class_a, class_b in _class_pair_to_swap:
             indices_a = (aux_labels == class_a).nonzero(as_tuple=True)[0]
             indices_b = (aux_labels == class_b).nonzero(as_tuple=True)[0]
 
             # Swap the labels-to-swap with random labels
-            aux_labels[indices_a] = get_random_labels(unique_labels, num_elements=indices_a.size()[0])
-            aux_labels[indices_b] = get_random_labels(unique_labels, num_elements=indices_b.size()[0])
+            aux_labels[indices_a] = get_random_labels(
+                unique_labels, num_elements=indices_a.size()[0]
+            )
+            aux_labels[indices_b] = get_random_labels(
+                unique_labels, num_elements=indices_b.size()[0]
+            )
 
     _aux_dataset.targets = aux_labels
     return _aux_dataset

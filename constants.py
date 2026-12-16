@@ -6,7 +6,6 @@ Date: 18-10-2024
 Version: 1.0
 """
 
-
 from utils import data_path, logs_path, plots_path
 
 
@@ -41,17 +40,11 @@ class DatasetNames:
     CIFAR_100 = 'cifar-100-python'
     TINY_IMAGENET_200 = 'tiny-imagenet-200'
 
+
 # Supported non-IID data partitioning distributions.
 class DatasetPartitionDistribution:
     PATHOLOGICAL = 'pathological'
     DIRICHLET = 'dirichlet'
-
-
-class FedExAblation:
-    FULL = 'full'
-    NO_AUXILIARY = 'no_auxiliary'
-    LOCAL_HEAD = 'local_head'
-    UNLEARNING_ONLY = 'unlearning_only'
 
 
 class DatasetFileNames:
@@ -224,15 +217,14 @@ class RecoveryAlgorithm:
     FEDAVG = 'fedavg'  # Adam-based training
     # Server-side only algorithms
     RRT = 'rrt'
-    ORACLE = 'oracle'   # Clustering-based
+    ORACLE = 'oracle'  # Clustering-based
     # Both client-side and server-side algorithms
     FEDAU = 'fedau'
     FLUID = 'fluid'
     FEDEX = 'fedex'
-    FEDRC = 'fedrc' # Clustering-based
+    FEDRC = 'fedrc'  # Clustering-based
     FEDCOLLAB = 'fedcollab'  # Collaboration-based clustering
     DITTO = 'ditto'  # Personalized federated learning
-
 
 
 # Types of models used in the project
@@ -242,4 +234,3 @@ class ModelTypes:
     CNN_CIFAR_10 = 'CNNCIFAR10'
     CNN_CIFAR_100 = 'CNNCIFAR100'
     CNN_TINY_IMAGENET = 'CNNTinyImageNet'
-

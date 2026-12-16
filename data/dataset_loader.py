@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 06-08-2024
 Version: 1.0
 """
+
 import os
 import sys
 import urllib
@@ -29,15 +30,17 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
     :return: List of datasets of type torchvision.datasets.
     """
     # Define transforms for the datasets
-    transform_mnist = transforms.Compose([transforms.ToTensor(),
-                                          transforms.Normalize((0.5,), (0.5,))])
+    transform_mnist = transforms.Compose(
+        [transforms.ToTensor(), transforms.Normalize((0.5,), (0.5,))]
+    )
 
-    transform_cifar = transforms.Compose([transforms.ToTensor(),
-                                          transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
+    transform_cifar = transforms.Compose(
+        [transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))]
+    )
 
-    transform_tiny_imagenet = transforms.Compose([transforms.ToTensor(),
-                                                  transforms.Normalize((0.5, 0.5, 0.5),
-                                                                       (0.5, 0.5, 0.5))])
+    transform_tiny_imagenet = transforms.Compose(
+        [transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))]
+    )
 
     # =====================================================================
     # MNIST
@@ -48,14 +51,22 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
 
         if files_exist:
             # Load the dataset from the existing files
-            trainset = datasets.MNIST(constants.Paths.DATASET, download=False, train=True, transform=transform_mnist)
+            trainset = datasets.MNIST(
+                constants.Paths.DATASET, download=False, train=True, transform=transform_mnist
+            )
 
-            testset = datasets.MNIST(constants.Paths.DATASET, download=False, train=False, transform=transform_mnist)
+            testset = datasets.MNIST(
+                constants.Paths.DATASET, download=False, train=False, transform=transform_mnist
+            )
         else:
             # Download the dataset and load it
-            trainset = datasets.MNIST(constants.Paths.DATASET, download=True, train=True, transform=transform_mnist)
+            trainset = datasets.MNIST(
+                constants.Paths.DATASET, download=True, train=True, transform=transform_mnist
+            )
 
-            testset = datasets.MNIST(constants.Paths.DATASET, download=True, train=False, transform=transform_mnist)
+            testset = datasets.MNIST(
+                constants.Paths.DATASET, download=True, train=False, transform=transform_mnist
+            )
 
     # =====================================================================
     # Fashion-MNIST
@@ -65,18 +76,22 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
 
         if files_exist:
             # Load the dataset from the existing files
-            trainset = datasets.FashionMNIST(constants.Paths.DATASET, download=False, train=True,
-                                             transform=transform_mnist)
+            trainset = datasets.FashionMNIST(
+                constants.Paths.DATASET, download=False, train=True, transform=transform_mnist
+            )
 
-            testset = datasets.FashionMNIST(constants.Paths.DATASET, download=False, train=False,
-                                            transform=transform_mnist)
+            testset = datasets.FashionMNIST(
+                constants.Paths.DATASET, download=False, train=False, transform=transform_mnist
+            )
         else:
             # Download the dataset and load it
-            trainset = datasets.FashionMNIST(constants.Paths.DATASET, download=True, train=True,
-                                             transform=transform_mnist)
+            trainset = datasets.FashionMNIST(
+                constants.Paths.DATASET, download=True, train=True, transform=transform_mnist
+            )
 
-            testset = datasets.FashionMNIST(constants.Paths.DATASET, download=True, train=False,
-                                            transform=transform_mnist)
+            testset = datasets.FashionMNIST(
+                constants.Paths.DATASET, download=True, train=False, transform=transform_mnist
+            )
 
     # =====================================================================
     # CIFAR-10
@@ -85,17 +100,22 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
         files_exist = os.path.exists(os.path.join(constants.Paths.DATASET, _dataset_name))
 
         if files_exist:
-            trainset = datasets.CIFAR10(constants.Paths.DATASET, download=False, train=True,
-                                        transform=transform_cifar)
+            trainset = datasets.CIFAR10(
+                constants.Paths.DATASET, download=False, train=True, transform=transform_cifar
+            )
 
-            testset = datasets.CIFAR10(constants.Paths.DATASET, download=False, train=False,
-                                       transform=transform_cifar)
+            testset = datasets.CIFAR10(
+                constants.Paths.DATASET, download=False, train=False, transform=transform_cifar
+            )
         else:
             # Download the dataset and load it
-            trainset = datasets.CIFAR10(constants.Paths.DATASET, download=True, train=True, transform=transform_cifar)
+            trainset = datasets.CIFAR10(
+                constants.Paths.DATASET, download=True, train=True, transform=transform_cifar
+            )
 
-            testset = datasets.CIFAR10(constants.Paths.DATASET, download=True, train=False, transform=transform_cifar)
-
+            testset = datasets.CIFAR10(
+                constants.Paths.DATASET, download=True, train=False, transform=transform_cifar
+            )
 
     # =====================================================================
     # CIFAR-100
@@ -104,16 +124,22 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
         files_exist = os.path.exists(os.path.join(constants.Paths.DATASET, _dataset_name))
 
         if files_exist:
-            trainset = datasets.CIFAR100(constants.Paths.DATASET, download=False, train=True,
-                                         transform=transform_cifar)
+            trainset = datasets.CIFAR100(
+                constants.Paths.DATASET, download=False, train=True, transform=transform_cifar
+            )
 
-            testset = datasets.CIFAR100(constants.Paths.DATASET, download=False, train=False,
-                                        transform=transform_cifar)
+            testset = datasets.CIFAR100(
+                constants.Paths.DATASET, download=False, train=False, transform=transform_cifar
+            )
         else:
             # Download the dataset and load it
-            trainset = datasets.CIFAR100(constants.Paths.DATASET, download=True, train=True, transform=transform_cifar)
+            trainset = datasets.CIFAR100(
+                constants.Paths.DATASET, download=True, train=True, transform=transform_cifar
+            )
 
-            testset = datasets.CIFAR100(constants.Paths.DATASET, download=True, train=False, transform=transform_cifar)
+            testset = datasets.CIFAR100(
+                constants.Paths.DATASET, download=True, train=False, transform=transform_cifar
+            )
 
     # =====================================================================
     # Tiny-ImageNet-200 (custom loader)
@@ -174,7 +200,9 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
 
         num_workers = min(8, os.cpu_count() or 1)
 
-        train_loader = DataLoader(trainset, batch_size=512, shuffle=False, num_workers=num_workers, pin_memory=True)
+        train_loader = DataLoader(
+            trainset, batch_size=512, shuffle=False, num_workers=num_workers, pin_memory=True
+        )
 
         train_images = []
         train_labels = []
@@ -182,7 +210,7 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
             train_images.append(imgs)
             train_labels.append(labels)
 
-        trainset.data = torch.cat(train_images, dim=0)          # [N_train, 3, 64, 64]
+        trainset.data = torch.cat(train_images, dim=0)  # [N_train, 3, 64, 64]
         trainset.targets = torch.cat(train_labels, dim=0)
 
         # ---------- testset -------------
@@ -212,7 +240,11 @@ def load_datasets(_dataset_name: str, verbose: bool = False) -> List[Dataset]:
         sys.exit()
 
     # Convert targets of CIFAR 10/100 and Tiny-ImageNet to tensors for consistency
-    if _dataset_name in [constants.DatasetNames.CIFAR_10, constants.DatasetNames.CIFAR_100, constants.DatasetNames.TINY_IMAGENET_200]:
+    if _dataset_name in [
+        constants.DatasetNames.CIFAR_10,
+        constants.DatasetNames.CIFAR_100,
+        constants.DatasetNames.TINY_IMAGENET_200,
+    ]:
         trainset.targets = torch.Tensor(trainset.targets).to(torch.int64)
         testset.targets = torch.Tensor(testset.targets).to(torch.int64)
 
@@ -235,7 +267,9 @@ def get_dataset_classnames_from_indices(_dataset_name: str, _class_indices: List
     if hasattr(DatasetClass, "classes"):
         all_class_names = DatasetClass.classes
     else:
-        print('WARNING: Class names of the dateset is not available. Returning class indices instead.')
+        print(
+            'WARNING: Class names of the dateset is not available. Returning class indices instead.'
+        )
         return [str(x) for x in _class_indices]
 
     # Filter the corresponding class names for the given class indices

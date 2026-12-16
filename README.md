@@ -169,8 +169,7 @@ python main.py
 ```
 
 The default active configuration in `main.py` runs a fresh MNIST FedAvg simulation with label-swapping drift.
-Use `python main.py --fedex-ablation` to run the MNIST component ablation instead. The historical review mode
-is also optional and runs only when `--scenario-a-review` is supplied.
+The historical review mode is optional and runs only when `--scenario-a-review` is supplied.
 
 ## Storage Locations
 
@@ -236,4 +235,4 @@ The exact location depends on the active experiment block in `main.py`.
 
 - `venv/`, `.git/`, and IDE metadata are not part of the project source.
 - Generated plot files under `plots/` are outputs, not core simulation logic.
-- The experiment blocks in `main.py` are intentionally verbose because they document different research scenarios and ablation runs.
+- The experiment blocks in `main.py` are intentionally verbose because they document different research scenarios.

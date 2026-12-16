@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 19-10-2024
 Version: 1.0
 """
+
 import copy
 import math
 from typing import List, OrderedDict, Tuple, Dict, Any
@@ -18,19 +19,34 @@ import strategy
 from distance_metrics.distance_metrics import compute_euclidean_distance_weights
 from drift_concepts.drift import Drift
 from federated_network.client import DEVICE, Client
-from models.model import SimpleModel, CNNModel, test, split_to_extractor_and_classifier, set_parameters, \
-    CNNTinyImageNet, CNNCIFAR10, CNNCIFAR100, set_parameters_ema
+from models.model import (
+    SimpleModel,
+    CNNModel,
+    test,
+    split_to_extractor_and_classifier,
+    set_parameters,
+    CNNTinyImageNet,
+    CNNCIFAR10,
+    CNNCIFAR100,
+    set_parameters_ema,
+)
 from strategy.FedRC.fedrc import get_fedrc_client_model_params
 
 
 class Server:
-    def __init__(self, _server_id, _abs_id, _strategy, _model, _cluster_count, _fedex_alpha, _client_ids=None):
+    def __init__(
+        self, _server_id, _abs_id, _strategy, _model, _cluster_count, _fedex_alpha, _client_ids=None
+    ):
         self.server_id = _server_id
-        self.abs_id = _abs_id  # Absolute ID that keeps a running count of the servers in the server hierarchy
+        self.abs_id = (
+            _abs_id  # Absolute ID that keeps a running count of the servers in the server hierarchy
+        )
         self.strategy = _strategy
         self.model = _model
         self.fedex_alpha = _fedex_alpha  # EMA weight (alpha) parameter for the FedEx algorithm
-        self.client_ids = []  # List of client IDs the server is connected to in the federated network
+        self.client_ids = (
+            []
+        )  # List of client IDs the server is connected to in the federated network
         self.child_server_ids = []  # List of child server IDs in the server hierarchy
         self.parent_server_id = None  # Parent server ID in the server hierarchy
         self.drift_id = None  # For clustering-based methods, the drift pattern ID assigned to this server (e.g., Oracle)
@@ -42,9 +58,13 @@ class Server:
         else:
             self.multi_models = None
 
-    def train(self, client_model_parameters: Dict[str, OrderedDict],
-              aux_classifier_parameters: Dict[str, OrderedDict] = None, ema_weight: float = None,
-              _dataset_name: str = None) -> None:
+    def train(
+        self,
+        client_model_parameters: Dict[str, OrderedDict],
+        aux_classifier_parameters: Dict[str, OrderedDict] = None,
+        ema_weight: float = None,
+        _dataset_name: str = None,
+    ) -> None:
         """
         Train the server model using the client model parameters.
         :param client_model_parameters: Dictionary of client model parameters
@@ -53,16 +73,24 @@ class Server:
         :param _dataset_name: Name of the dataset
         :return: None
         """
-        if self.strategy.strategy_name in [constants.RecoveryAlgorithm.FEDAU, constants.RecoveryAlgorithm.FLUID,
-                                           constants.RecoveryAlgorithm.FEDEX]:
+        if self.strategy.strategy_name in [
+            constants.RecoveryAlgorithm.FEDAU,
+            constants.RecoveryAlgorithm.FLUID,
+            constants.RecoveryAlgorithm.FEDEX,
+        ]:
             if aux_classifier_parameters:
                 # check if all the elements in the aux_classifier_parameters are None
                 if all(param is None for param in aux_classifier_parameters.values()):
                     return
 
                 # FedAU: For servers with clients with auxiliary classifiers (i.e., leaf servers, having drifted nodes)
-                self.strategy.aggregate_models(self.model, client_model_parameters, aux_classifier_parameters,
-                                               ema_weight, _dataset_name)
+                self.strategy.aggregate_models(
+                    self.model,
+                    client_model_parameters,
+                    aux_classifier_parameters,
+                    ema_weight,
+                    _dataset_name,
+                )
         # elif self.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX:
         #     self.strategy.aggregate_models(self.model, client_model_parameters, aux_classifier_parameters, ema_weight)
         elif self.strategy.strategy_name == constants.RecoveryAlgorithm.ORACLE:
@@ -105,7 +133,9 @@ class Server:
         weights = []
 
         # Get the clients connected to this server
-        connected_clients = [client for client in sampled_clients if client.client_id in self.client_ids]
+        connected_clients = [
+            client for client in sampled_clients if client.client_id in self.client_ids
+        ]
         if not connected_clients:
             return 0.0, 0.0
 
@@ -140,14 +170,22 @@ def model_aggregation_oracle(server: Server, sampled_clients: List[Client], verb
         }
 
     if verbose:
-        print('aggregate models: server:' + str(server.server_id) + ' -> ' + 'clients:' + str(server.client_ids))
+        print(
+            'aggregate models: server:'
+            + str(server.server_id)
+            + ' -> '
+            + 'clients:'
+            + str(server.client_ids)
+        )
 
     # Aggregate client models
     if client_model_parameters:  # check to avoid empty dict error
         server.train(client_model_parameters, None, None)
 
 
-def model_aggregation_fedcollab(server: Server, sampled_clients: List[Client], verbose=False) -> None:
+def model_aggregation_fedcollab(
+    server: Server, sampled_clients: List[Client], verbose=False
+) -> None:
     """
     Aggregate the models of FedCollab coalition clients to their coalition server model.
     :param server: Server instance representing a FedCollab coalition.
@@ -169,15 +207,29 @@ def model_aggregation_fedcollab(server: Server, sampled_clients: List[Client], v
     }
 
     if verbose:
-        print('aggregate models: server:' + str(server.server_id) + ' -> ' + 'clients:' + str(server.client_ids))
+        print(
+            'aggregate models: server:'
+            + str(server.server_id)
+            + ' -> '
+            + 'clients:'
+            + str(server.client_ids)
+        )
 
     # Aggregate client models
     if client_model_parameters:  # check to avoid empty dict error
-        server.strategy.aggregate_models_weighted(server.model, client_model_parameters, client_sample_counts)
+        server.strategy.aggregate_models_weighted(
+            server.model, client_model_parameters, client_sample_counts
+        )
 
 
-def model_aggregation_fedau_fluid(server: Server, sampled_clients: List[Client], drift: Drift, ema_weight,
-                                  verbose=False, _dataset_name: str = None) -> None:
+def model_aggregation_fedau_fluid(
+    server: Server,
+    sampled_clients: List[Client],
+    drift: Drift,
+    ema_weight,
+    verbose=False,
+    _dataset_name: str = None,
+) -> None:
     """
     Aggregate the models of the clients to the server model for FedAU and FLUID algorithm.
     :param server: Server instance
@@ -189,17 +241,24 @@ def model_aggregation_fedau_fluid(server: Server, sampled_clients: List[Client],
     """
     # Get auxiliary classifier parameters from drifted clients only, to a single set
     if not drift.is_synchronous:
-        drifted_client_ids = {client_id for group in (drift.drifted_client_indices or []) for client_id in group}
+        drifted_client_ids = {
+            client_id for group in (drift.drifted_client_indices or []) for client_id in group
+        }
     else:
         drifted_client_ids = set(drift.drifted_client_indices or [])
 
     if drift.is_drift and drifted_client_ids:
         client_map = {client.client_id: client for client in sampled_clients}
-        participating_client_ids = [client_id for client_id in server.client_ids if client_id in client_map]
+        participating_client_ids = [
+            client_id for client_id in server.client_ids if client_id in client_map
+        ]
         # Collect the parameters to a dictionary (client_id: aux_classifier_parameters)
         client_aux_classifier_parameters = {
-            client_id: (client_map[client_id].auxiliary_classifier_parameters
-                        if client_id in drifted_client_ids else None)
+            client_id: (
+                client_map[client_id].auxiliary_classifier_parameters
+                if client_id in drifted_client_ids
+                else None
+            )
             for client_id in participating_client_ids
         }
 
@@ -210,15 +269,26 @@ def model_aggregation_fedau_fluid(server: Server, sampled_clients: List[Client],
         }
 
         if verbose:
-            print('aggregate models: server:' + str(server.server_id) + ' -> ' + 'clients:' + str(server.client_ids))
+            print(
+                'aggregate models: server:'
+                + str(server.server_id)
+                + ' -> '
+                + 'clients:'
+                + str(server.client_ids)
+            )
 
         if client_model_parameters:
-            server.train(client_model_parameters, client_aux_classifier_parameters, ema_weight,
-                         _dataset_name=_dataset_name)
+            server.train(
+                client_model_parameters,
+                client_aux_classifier_parameters,
+                ema_weight,
+                _dataset_name=_dataset_name,
+            )
 
 
-def model_aggregation_fedavg(server: Server, sampled_clients: List[Client], server_hierarchy, depth_level,
-                             verbose=False) -> None:
+def model_aggregation_fedavg(
+    server: Server, sampled_clients: List[Client], server_hierarchy, depth_level, verbose=False
+) -> None:
     """
     In star-topology: Aggregate the models of the clients to the server model for FedAvg, RRT, FedEx algorithm.
     In hierarchical topology: Aggregate the models of the clients and child servers to the parent server model for
@@ -246,14 +316,20 @@ def model_aggregation_fedavg(server: Server, sampled_clients: List[Client], serv
         }
 
         if verbose:
-            print('aggregate client models: server:' + str(server.server_id) + ' -> ' + 'clients:' + str(
-                server.client_ids))
+            print(
+                'aggregate client models: server:'
+                + str(server.server_id)
+                + ' -> '
+                + 'clients:'
+                + str(server.client_ids)
+            )
 
     elif server_hierarchy and depth_level is not None:  # Hierarchical topology
         # Get model parameters from all child servers
         model_parameters = {
             child_server: server_hierarchy[depth_level + 1][child_server].model.state_dict()
-            for child_server in server.child_server_ids}
+            for child_server in server.child_server_ids
+        }
         # Child-server aggregation has no direct client sample counts here, so FedAvg falls back to equal weights.
         client_sample_counts = None
 
@@ -262,15 +338,25 @@ def model_aggregation_fedavg(server: Server, sampled_clients: List[Client], serv
 
     else:
         raise ValueError(
-            "model_aggregation_fedavg: Either sampled_clients or server_hierarchy and depth_level must be provided")
+            "model_aggregation_fedavg: Either sampled_clients or server_hierarchy and depth_level must be provided"
+        )
 
     # Aggregate client models
-    server.strategy.aggregate_models(server.model, model_parameters, client_sample_counts_dict=client_sample_counts)
+    server.strategy.aggregate_models(
+        server.model, model_parameters, client_sample_counts_dict=client_sample_counts
+    )
 
 
-def model_aggregation(server_hierarchy: List[List[Server]], server_test_set: DataLoader, sampled_clients: List[Client],
-                      drift: Drift, ema_weight: float, _is_server_has_test_data: bool,
-                      _dataset_name:str, verbose=False) -> List:
+def model_aggregation(
+    server_hierarchy: List[List[Server]],
+    server_test_set: DataLoader,
+    sampled_clients: List[Client],
+    drift: Drift,
+    ema_weight: float,
+    _is_server_has_test_data: bool,
+    _dataset_name: str,
+    verbose=False,
+) -> List:
     """
     Aggregate the models of the clients to the server model.
     :param server_hierarchy: List of servers in the hierarchy
@@ -309,31 +395,54 @@ def model_aggregation(server_hierarchy: List[List[Server]], server_test_set: Dat
                 elif server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDCOLLAB:
                     model_aggregation_fedcollab(server, sampled_clients, verbose=verbose)
 
-                elif server.strategy.strategy_name in {constants.RecoveryAlgorithm.FEDAU,
-                                                       constants.RecoveryAlgorithm.FLUID,
-                                                       constants.RecoveryAlgorithm.FEDEX}:
-                    model_aggregation_fedau_fluid(server, sampled_clients, drift, ema_weight, verbose=verbose,
-                                                  _dataset_name=_dataset_name)
+                elif server.strategy.strategy_name in {
+                    constants.RecoveryAlgorithm.FEDAU,
+                    constants.RecoveryAlgorithm.FLUID,
+                    constants.RecoveryAlgorithm.FEDEX,
+                }:
+                    model_aggregation_fedau_fluid(
+                        server,
+                        sampled_clients,
+                        drift,
+                        ema_weight,
+                        verbose=verbose,
+                        _dataset_name=_dataset_name,
+                    )
 
-                elif server.strategy.strategy_name in {constants.RecoveryAlgorithm.FEDAVG,
-                                                       constants.RecoveryAlgorithm.RRT,
-                                                       constants.RecoveryAlgorithm.DITTO}:
+                elif server.strategy.strategy_name in {
+                    constants.RecoveryAlgorithm.FEDAVG,
+                    constants.RecoveryAlgorithm.RRT,
+                    constants.RecoveryAlgorithm.DITTO,
+                }:
                     model_aggregation_fedavg(server, sampled_clients, None, None, verbose=verbose)
                 else:
-                    raise ValueError("Server.model_aggregation: Unsupported recovery algorithm name")
+                    raise ValueError(
+                        "Server.model_aggregation: Unsupported recovery algorithm name"
+                    )
 
             else:  # ==== Upper hierarchical servers (aggregate models from child servers) ====
-                model_aggregation_fedavg(server, None, server_hierarchy, depth_level, verbose=verbose)
+                model_aggregation_fedavg(
+                    server, None, server_hierarchy, depth_level, verbose=verbose
+                )
 
             # Evaluate the server model (not for FedEx)
-            if is_evaluate_server_model and not server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX:
+            if (
+                is_evaluate_server_model
+                and not server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX
+            ):
                 loss, accuracy = server.model_evaluate(server_test_set)
                 loss_and_accuracy_at_level.append((loss, accuracy))
 
-        if is_evaluate_server_model and not server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX:
+        if (
+            is_evaluate_server_model
+            and not server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX
+        ):
             server_loss_and_accuracy.append(loss_and_accuracy_at_level)
 
-    if is_evaluate_server_model and not server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX:
+    if (
+        is_evaluate_server_model
+        and not server.strategy.strategy_name == constants.RecoveryAlgorithm.FEDEX
+    ):
         server_loss_and_accuracy.reverse()  # Reverse the list to get the root first, to be consistent throughout the code
 
     return server_loss_and_accuracy
@@ -352,14 +461,23 @@ def model_distribution_hierarchy(server_hierarchy: List[List[Server]]) -> None:
         for server in server_hierarchy[depth_level + 1]:
             # Get global server parameters and update the edge server model
             parent_server = server_hierarchy[depth_level][server.parent_server_id]
-            server_parameters = {server.server_id: server.model.state_dict(),
-                                 parent_server.server_id: parent_server.model.state_dict()}
+            server_parameters = {
+                server.server_id: server.model.state_dict(),
+                parent_server.server_id: parent_server.model.state_dict(),
+            }
             # Update edge server models
             server.train(server_parameters, None, None)
 
 
-def model_distribution_fedex(servers: List[Server], all_clients: List[Client], drift: Drift, round,
-                             round_client_layer_distance, client_layer_distance, dataset_name) -> None:
+def model_distribution_fedex(
+    servers: List[Server],
+    all_clients: List[Client],
+    drift: Drift,
+    round,
+    round_client_layer_distance,
+    client_layer_distance,
+    dataset_name,
+) -> None:
     """
     Distribute the server model to (1)drifted clients (2)all clients.
     :param servers: The aggregated server models (to be distributed)
@@ -374,15 +492,12 @@ def model_distribution_fedex(servers: List[Server], all_clients: List[Client], d
 
     for client in all_clients:
         server = servers[client.parent_server_id]
-        server_extractor, server_classifier = split_to_extractor_and_classifier(server.model, None, dataset_name)
+        server_extractor, server_classifier = split_to_extractor_and_classifier(
+            server.model, None, dataset_name
+        )
 
         # All clients share the configured extractor interpolation.
         set_parameters_ema(client.model, server_extractor, server.fedex_alpha['extractor'], False)
-        classifier_local_weight = server.fedex_alpha.get('classifier_local_weight')
-        if classifier_local_weight is not None:
-            set_parameters_ema(client.model, server_classifier, classifier_local_weight, False)
-            continue
-
         if client.client_id not in drift.drifted_client_indices[0] or drift.current_drift_step < 0:
             continue
         onset = drift.drift_step_rounds[drift.current_drift_step]
@@ -392,7 +507,6 @@ def model_distribution_fedex(servers: List[Server], all_clients: List[Client], d
         delay = server.fedex_alpha['delay']
         classifier_local_weight = 1 - delta_0 * math.exp(-gamma * max(0, elapsed - delay))
         set_parameters_ema(client.model, server_classifier, classifier_local_weight, False)
-
 
 
 def model_distribution_fedrc(server_list: List[Server], sampled_clients: List[Client]) -> None:
@@ -406,7 +520,9 @@ def model_distribution_fedrc(server_list: List[Server], sampled_clients: List[Cl
     server = server_list[0]
     for client_idx, client in enumerate(sampled_clients):
         for cluster_idx in range(len(server.multi_models)):
-            set_parameters(client.fedrc_models[cluster_idx], server.multi_models[cluster_idx].state_dict())
+            set_parameters(
+                client.fedrc_models[cluster_idx], server.multi_models[cluster_idx].state_dict()
+            )
 
 
 def get_server_client_distances(servers: List[Server], all_clients: List[Client]):
@@ -415,7 +531,7 @@ def get_server_client_distances(servers: List[Server], all_clients: List[Client]
     dictionary.
     :param servers: The aggregated server models (to be distributed)
     :param all_clients: List of all clients
-     """
+    """
     client_model_distances = {}
     client_layer_distance = {}
 
@@ -423,7 +539,8 @@ def get_server_client_distances(servers: List[Server], all_clients: List[Client]
 
     for server_id, server in server_map.items():
         connected_clients = [
-            client for client in all_clients
+            client
+            for client in all_clients
             if client.parent_server_id == server_id and client.client_id in server.client_ids
         ]
         if not connected_clients:
@@ -432,20 +549,25 @@ def get_server_client_distances(servers: List[Server], all_clients: List[Client]
         client_ids = [client.client_id for client in connected_clients]
         client_params = [client.model.state_dict() for client in connected_clients]
 
-        _, distances, layer_distances = compute_euclidean_distance_weights(server.model.state_dict(), client_params)
+        _, distances, layer_distances = compute_euclidean_distance_weights(
+            server.model.state_dict(), client_params
+        )
 
         client_model_distances.update(dict(zip(client_ids, distances)))
-        client_layer_distance.update({
-            client_id: layer_distances[idx]
-            for idx, client_id in enumerate(client_ids)
-        })
+        client_layer_distance.update(
+            {client_id: layer_distances[idx] for idx, client_id in enumerate(client_ids)}
+        )
 
     return client_model_distances, client_layer_distance
 
 
-def server_hierarchy_evaluate(server_hierarchy: List[List[Server]], server_test_set: DataLoader,
-                              all_clients: List[Client],
-                              _is_server_has_test_data: bool, _drift_recovery_method: str) -> List:
+def server_hierarchy_evaluate(
+    server_hierarchy: List[List[Server]],
+    server_test_set: DataLoader,
+    all_clients: List[Client],
+    _is_server_has_test_data: bool,
+    _drift_recovery_method: str,
+) -> List:
     """
     The aggregated models are distributed down the hierarchy. I.e., the edge models are updated by the global model and
     client models are updated by the edge models.
@@ -523,7 +645,9 @@ def server_hierarchy_evaluate(server_hierarchy: List[List[Server]], server_test_
     return server_loss_and_accuracy
 
 
-def change_server_aggregation_strategy(server_hierarchy: List[Any], drift_recovery_method: str, drift: Drift) -> None:
+def change_server_aggregation_strategy(
+    server_hierarchy: List[Any], drift_recovery_method: str, drift: Drift
+) -> None:
     """
     Change the aggregation strategy of the leaf servers (only) of the hierarchy.
     :param server_hierarchy: List of servers in the hierarchy
@@ -531,8 +655,10 @@ def change_server_aggregation_strategy(server_hierarchy: List[Any], drift_recove
     :param drift: Drift instance
     :return: None
     """
-    if (drift_recovery_method == constants.RecoveryAlgorithm.FEDAU or
-            drift_recovery_method == constants.RecoveryAlgorithm.FLUID):
+    if (
+        drift_recovery_method == constants.RecoveryAlgorithm.FEDAU
+        or drift_recovery_method == constants.RecoveryAlgorithm.FLUID
+    ):
         for server in server_hierarchy[-1]:  # applied only to leaf servers
             # change the strategy only in the servers where drifted clients are connected
             # drifted = set(drift.drifted_client_indices or [])  # makes sure it's at least an empty set and not None
@@ -566,8 +692,14 @@ def change_server_aggregation_strategy(server_hierarchy: List[Any], drift_recove
             server.strategy = strategy.FedAvg.aggregator_fn()
 
 
-def server_fn(server_id: int, dataset_name: str, server_abs_id: int, drift_recovery_method: str, fedex_alpha: float,
-              cluster_count: int) -> Server:
+def server_fn(
+    server_id: int,
+    dataset_name: str,
+    server_abs_id: int,
+    drift_recovery_method: str,
+    fedex_alpha: float,
+    cluster_count: int,
+) -> Server:
     """
     Create a server instances on demand for the optimal use of resources.
     :param server_id: Server ID
@@ -590,7 +722,10 @@ def server_fn(server_id: int, dataset_name: str, server_abs_id: int, drift_recov
         aggregator_strategy = strategy.FedAvg.aggregator_fn()
 
     # model = SimpleModel().to(DEVICE)
-    if dataset_name == constants.DatasetNames.MNIST or dataset_name == constants.DatasetNames.F_MNIST:
+    if (
+        dataset_name == constants.DatasetNames.MNIST
+        or dataset_name == constants.DatasetNames.F_MNIST
+    ):
         model = CNNModel().to(DEVICE)
     elif dataset_name == constants.DatasetNames.CIFAR_10:
         model = CNNCIFAR10().to(DEVICE)
@@ -601,5 +736,11 @@ def server_fn(server_id: int, dataset_name: str, server_abs_id: int, drift_recov
     else:
         raise ValueError("Unsupported dataset name")
 
-    return Server(_server_id=server_id, _abs_id=server_abs_id, _strategy=aggregator_strategy, _model=model,
-                  _cluster_count=cluster_count, _fedex_alpha=fedex_alpha)
+    return Server(
+        _server_id=server_id,
+        _abs_id=server_abs_id,
+        _strategy=aggregator_strategy,
+        _model=model,
+        _cluster_count=cluster_count,
+        _fedex_alpha=fedex_alpha,
+    )

@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 29-10-2024
 Version: 1.0
 """
+
 import bisect
 import copy
 import math
@@ -19,22 +20,47 @@ from torch.utils.data import Dataset
 import constants
 from data.utils import get_num_classes_from_dataset, get_random_labels, convert_dataset_to_loader
 from drift_concepts.drift_scenarios import transpose_drift_pattern, read_drift_pattern_from_csv
-from drift_concepts.utils import cluster_client_indices_by_drift_patterns, get_clients_indices_with_drift, \
-    swap_labels_in_dataset, create_auxiliary_dataset, apply_gradual_rotation, apply_gradual_incremental_rotation
+from drift_concepts.utils import (
+    cluster_client_indices_by_drift_patterns,
+    get_clients_indices_with_drift,
+    swap_labels_in_dataset,
+    create_auxiliary_dataset,
+    apply_gradual_rotation,
+    apply_gradual_incremental_rotation,
+)
 from federated_network.client import Client, get_client_by_id
 
 
 class Drift:
-    def __init__(self, drifted_clients_fraction, drift_group_proportions, is_synchronous, is_random, async_drift_specs,
-                 is_adopt_drift, drift_mode, drift_start_round, drift_end_round, drift_step_rounds,
-                 num_client_instances, max_rotation, class_pairs_to_swap, drift_pattern_id_map,
-                 drift_patterns_over_time, label_swap_percentage_steps, current_drift_step):
+    def __init__(
+        self,
+        drifted_clients_fraction,
+        drift_group_proportions,
+        is_synchronous,
+        is_random,
+        async_drift_specs,
+        is_adopt_drift,
+        drift_mode,
+        drift_start_round,
+        drift_end_round,
+        drift_step_rounds,
+        num_client_instances,
+        max_rotation,
+        class_pairs_to_swap,
+        drift_pattern_id_map,
+        drift_patterns_over_time,
+        label_swap_percentage_steps,
+        current_drift_step,
+    ):
         # Number of clients to be applied with drifted data
         self.num_drifted_clients = int(drifted_clients_fraction * num_client_instances)
 
         # Proportions are used to calculate the number of clients in each drift group, at each drift step
-        self.drift_group_sizes = np.floor(
-            np.asarray(drift_group_proportions) * self.num_drifted_clients + 0.5).astype(int).tolist()
+        self.drift_group_sizes = (
+            np.floor(np.asarray(drift_group_proportions) * self.num_drifted_clients + 0.5)
+            .astype(int)
+            .tolist()
+        )
 
         # If the drift is synchronous or asynchronous
         self.is_synchronous = is_synchronous
@@ -69,10 +95,9 @@ class Drift:
         self.drift_end_round = drift_end_round
 
         # List of clients that have drifted data
-        self.drifted_client_indices = get_clients_indices_with_drift(num_client_instances,
-                                                                     self.num_drifted_clients,
-                                                                     self.is_synchronous,
-                                                                     self.is_random)
+        self.drifted_client_indices = get_clients_indices_with_drift(
+            num_client_instances, self.num_drifted_clients, self.is_synchronous, self.is_random
+        )
         # print("Drifted clients: ", self.drifted_client_indices)
 
         # Maximum rotation angle for the drift created by rotations
@@ -109,15 +134,19 @@ class Drift:
         self.drift_patterns_over_time = drift_patterns_over_time
 
         # Get unique drift IDs including the no-drift ID (0)
-        unique_drift_ids = {0} | {drift_id for timestep in drift_patterns_over_time for drift_id in timestep}
+        unique_drift_ids = {0} | {
+            drift_id for timestep in drift_patterns_over_time for drift_id in timestep
+        }
         self.unique_drift_ids = sorted(unique_drift_ids)  # convert to sorted list
 
         # Get clusters-wise client indices based on the drift patterns - Implemented only for asynchronous drift
-        self.drift_clustered_client_indices = cluster_client_indices_by_drift_patterns(num_client_instances,
-                                                                                       self.num_drifted_clients,
-                                                                                       self.drift_group_sizes,
-                                                                                       self.is_synchronous,
-                                                                                       self.async_drift_specs)
+        self.drift_clustered_client_indices = cluster_client_indices_by_drift_patterns(
+            num_client_instances,
+            self.num_drifted_clients,
+            self.drift_group_sizes,
+            self.is_synchronous,
+            self.async_drift_specs,
+        )
 
         if not self.is_synchronous:
             # initialize the drifted_client_indices to the first-timestep's drifted client indices
@@ -133,7 +162,8 @@ class Drift:
 
         # Calculate rotation parameters
         transition_progress = ((self.current_round + 1) - self.drift_start_round) / (
-                self.drift_end_round - self.drift_start_round)
+            self.drift_end_round - self.drift_start_round
+        )
         rotation_angle = transition_progress * self.max_rotation
         # rotation_angle = self.max_rotation
         total_rounds = self.drift_end_round - self.drift_start_round + 1
@@ -152,16 +182,16 @@ class Drift:
             first_drifted_client = copy.deepcopy(clients[self.drifted_client_indices[0]])
 
             # Process training dataset
-            train_images, train_labels = apply_gradual_incremental_rotation(first_drifted_client.local_trainset.dataset,
-                                                                            rotation_angle,
-                                                                            fraction_rotated)
+            train_images, train_labels = apply_gradual_incremental_rotation(
+                first_drifted_client.local_trainset.dataset, rotation_angle, fraction_rotated
+            )
             first_drifted_client.local_trainset.dataset.data = train_images
             first_drifted_client.local_trainset.dataset.targets = train_labels
 
             # Process testing dataset
-            test_images, test_labels = apply_gradual_incremental_rotation(first_drifted_client.testset.dataset,
-                                                                          rotation_angle,
-                                                                          fraction_rotated)
+            test_images, test_labels = apply_gradual_incremental_rotation(
+                first_drifted_client.testset.dataset, rotation_angle, fraction_rotated
+            )
             first_drifted_client.testset.dataset.data = test_images
             first_drifted_client.testset.dataset.targets = test_labels
 
@@ -183,7 +213,8 @@ class Drift:
 
         # Calculate rotation parameters
         transition_progress = ((self.current_round + 1) - self.drift_start_round) / (
-                self.drift_end_round - self.drift_start_round)
+            self.drift_end_round - self.drift_start_round
+        )
         rotation_angle = transition_progress * self.max_rotation
 
         # Check if there are drifted clients
@@ -195,34 +226,47 @@ class Drift:
                 drifted_client_copy = copy.deepcopy(client)
 
                 # Process training dataset
-                train_images, train_labels = apply_gradual_rotation(drifted_client_copy.local_trainset.dataset,
-                                                                    drifted_client_copy.drifted_sample_indices_train,
-                                                                    rotation_angle)
+                train_images, train_labels = apply_gradual_rotation(
+                    drifted_client_copy.local_trainset.dataset,
+                    drifted_client_copy.drifted_sample_indices_train,
+                    rotation_angle,
+                )
                 drifted_client_copy.local_trainset.dataset.data = train_images
                 drifted_client_copy.local_trainset.dataset.targets = train_labels
                 clients[idx].local_trainset.dataset = drifted_client_copy.local_trainset.dataset
 
                 # FedAU & FLUID: create dataset with the swapped samples assigning random labels for training the auxiliary model
-                if client.drift_recovery_method in [constants.RecoveryAlgorithm.FEDAU,
-                                                    constants.RecoveryAlgorithm.FLUID,
-                                                    constants.RecoveryAlgorithm.FEDEX]:
-                    aux_dataset = create_auxiliary_dataset(drifted_client_copy.local_trainset.dataset,
-                                                           drifted_client_copy.drifted_sample_indices_train,
-                                                           rotation_angle)
-                    client.aux_trainloader = convert_dataset_to_loader(aux_dataset, client.mini_batch_size)
+                if client.drift_recovery_method in [
+                    constants.RecoveryAlgorithm.FEDAU,
+                    constants.RecoveryAlgorithm.FLUID,
+                    constants.RecoveryAlgorithm.FEDEX,
+                ]:
+                    aux_dataset = create_auxiliary_dataset(
+                        drifted_client_copy.local_trainset.dataset,
+                        drifted_client_copy.drifted_sample_indices_train,
+                        rotation_angle,
+                    )
+                    client.aux_trainloader = convert_dataset_to_loader(
+                        aux_dataset, client.mini_batch_size
+                    )
 
                 # Process testing dataset, only if the drift needs to be accepted and adopted to the system
                 if self.is_adopt_drift:
-                    test_images, test_labels = apply_gradual_rotation(drifted_client_copy.testset.dataset,
-                                                                      None, rotation_angle)
+                    test_images, test_labels = apply_gradual_rotation(
+                        drifted_client_copy.testset.dataset, None, rotation_angle
+                    )
                     drifted_client_copy.testset.dataset.data = test_images
                     drifted_client_copy.testset.dataset.targets = test_labels
                     clients[idx].testset.dataset = drifted_client_copy.testset.dataset
 
         return clients
 
-    def swap_labels(self, clients: List[Client], class_pair_to_swap: list[tuple[int, int]], verbose: bool = False) -> \
-            List[Client]:
+    def swap_labels(
+        self,
+        clients: List[Client],
+        class_pair_to_swap: list[tuple[int, int]],
+        verbose: bool = False,
+    ) -> List[Client]:
         """
         Swap the labels of the specified classes in the training and testing sets for drifted clients.
         :param clients: List of Client objects
@@ -239,26 +283,36 @@ class Drift:
                 drifted_client_copy = copy.deepcopy(client)
 
                 # Process training dataset
-                train_images, train_labels = swap_labels_in_dataset(drifted_client_copy.local_trainset.dataset,
-                                                                    drifted_client_copy.drifted_sample_indices_train,
-                                                                    class_pair_to_swap)
+                train_images, train_labels = swap_labels_in_dataset(
+                    drifted_client_copy.local_trainset.dataset,
+                    drifted_client_copy.drifted_sample_indices_train,
+                    class_pair_to_swap,
+                )
                 drifted_client_copy.local_trainset.dataset.data = train_images
                 drifted_client_copy.local_trainset.dataset.targets = train_labels
                 client.local_trainset.dataset = drifted_client_copy.local_trainset.dataset
 
                 # FedAU & FLUID: create dataset with the swapped samples assigning random labels for training the auxiliary model
-                if client.drift_recovery_method in [constants.RecoveryAlgorithm.FEDAU,
-                                                    constants.RecoveryAlgorithm.FLUID,
-                                                    constants.RecoveryAlgorithm.FEDEX]:
-                    aux_dataset = create_auxiliary_dataset(drifted_client_copy.local_trainset.dataset,
-                                                           drifted_client_copy.drifted_sample_indices_train,
-                                                           class_pair_to_swap, self.is_adopt_drift)
-                    client.aux_trainloader = convert_dataset_to_loader(aux_dataset, client.mini_batch_size)
+                if client.drift_recovery_method in [
+                    constants.RecoveryAlgorithm.FEDAU,
+                    constants.RecoveryAlgorithm.FLUID,
+                    constants.RecoveryAlgorithm.FEDEX,
+                ]:
+                    aux_dataset = create_auxiliary_dataset(
+                        drifted_client_copy.local_trainset.dataset,
+                        drifted_client_copy.drifted_sample_indices_train,
+                        class_pair_to_swap,
+                        self.is_adopt_drift,
+                    )
+                    client.aux_trainloader = convert_dataset_to_loader(
+                        aux_dataset, client.mini_batch_size
+                    )
 
                 # Process testing dataset, only if the drift needs to be accepted and adopted to the system
                 if self.is_adopt_drift:
-                    test_images, test_labels = swap_labels_in_dataset(drifted_client_copy.testset.dataset,
-                                                                      None, class_pair_to_swap)
+                    test_images, test_labels = swap_labels_in_dataset(
+                        drifted_client_copy.testset.dataset, None, class_pair_to_swap
+                    )
                     drifted_client_copy.testset.dataset.data = test_images
                     drifted_client_copy.testset.dataset.targets = test_labels
                     client.testset.dataset = drifted_client_copy.testset.dataset
@@ -274,7 +328,7 @@ class Drift:
 
 
 def modify_drifted_client_groups(drift: Drift, _round: int) -> None:
-    """"
+    """ "
     Modify the drifted client groups based on the drift specifications.
     :param drift: Drift object
     :param _round: Current training round
@@ -303,23 +357,27 @@ def drift_fn(num_client_instances: int, num_training_rounds: int, drift_specs: D
     # print("Drift start round: ", drift_start_round)
     # print("Drift end round: ", drift_end_round)
 
-    return Drift(drifted_clients_fraction=drift_specs['clients_fraction'],
-                 drift_group_proportions=drift_specs['drift_group_proportions'],
-                 is_synchronous=drift_specs['is_synchronous'],
-                 is_random=drift_specs['is_random'],
-                 async_drift_specs=drift_specs['async_drift_specs'],
-                 is_adopt_drift=drift_specs['is_adopt_drift'],
-                 drift_mode=drift_specs['drift_mode'],
-                 drift_start_round=drift_start_round,
-                 drift_end_round=drift_end_round,
-                 drift_step_rounds=[math.ceil(i * num_training_rounds) for i in drift_specs['drift_step_rounds']],
-                 num_client_instances=num_client_instances,
-                 max_rotation=drift_specs['max_rotation'],
-                 class_pairs_to_swap=drift_specs['class_pairs_to_swap'],
-                 drift_pattern_id_map=drift_specs['drift_pattern_id_map'],
-                 drift_patterns_over_time=drift_specs['drift_patterns_over_time'],
-                 label_swap_percentage_steps=drift_specs['label_swap_percentage_steps'],
-                 current_drift_step=drift_specs['current_drift_step'])
+    return Drift(
+        drifted_clients_fraction=drift_specs['clients_fraction'],
+        drift_group_proportions=drift_specs['drift_group_proportions'],
+        is_synchronous=drift_specs['is_synchronous'],
+        is_random=drift_specs['is_random'],
+        async_drift_specs=drift_specs['async_drift_specs'],
+        is_adopt_drift=drift_specs['is_adopt_drift'],
+        drift_mode=drift_specs['drift_mode'],
+        drift_start_round=drift_start_round,
+        drift_end_round=drift_end_round,
+        drift_step_rounds=[
+            math.ceil(i * num_training_rounds) for i in drift_specs['drift_step_rounds']
+        ],
+        num_client_instances=num_client_instances,
+        max_rotation=drift_specs['max_rotation'],
+        class_pairs_to_swap=drift_specs['class_pairs_to_swap'],
+        drift_pattern_id_map=drift_specs['drift_pattern_id_map'],
+        drift_patterns_over_time=drift_specs['drift_patterns_over_time'],
+        label_swap_percentage_steps=drift_specs['label_swap_percentage_steps'],
+        current_drift_step=drift_specs['current_drift_step'],
+    )
 
 
 def apply_drift(clients: List[Client], drift: Drift) -> List[Client]:
@@ -348,15 +406,25 @@ def apply_drift(clients: List[Client], drift: Drift) -> List[Client]:
                 drift.swap_labels(clients, class_pair_to_swap)
             else:
                 # ORACLE: apply drift to clusters of clients based on the drift patterns defined over time
-                original_drifted_client_indices = drift.drifted_client_indices  # save original drifted client indices
+                original_drifted_client_indices = (
+                    drift.drifted_client_indices
+                )  # save original drifted client indices
 
-                for idx, (_drift_id, _drift_class_pairs_to_swap) in enumerate(drift.drift_pattern_id_map.items()):
+                for idx, (_drift_id, _drift_class_pairs_to_swap) in enumerate(
+                    drift.drift_pattern_id_map.items()
+                ):
                     # drift.drifted_client_indices = original_drifted_client_indices[idx]
-                    drift_clustered_clients = [client for client in clients if client.drift_id == _drift_id]
-                    drift.drifted_client_indices = [client.client_id for client in drift_clustered_clients]
+                    drift_clustered_clients = [
+                        client for client in clients if client.drift_id == _drift_id
+                    ]
+                    drift.drifted_client_indices = [
+                        client.client_id for client in drift_clustered_clients
+                    ]
                     drift.swap_labels(drift_clustered_clients, _drift_class_pairs_to_swap)
 
-                drift.drifted_client_indices = original_drifted_client_indices  # restore original drifted client indices
+                drift.drifted_client_indices = (
+                    original_drifted_client_indices  # restore original drifted client indices
+                )
         return clients
 
     elif drift.drift_mode == constants.DriftMode.ROTATION_GRADUAL_INCREMENTAL:

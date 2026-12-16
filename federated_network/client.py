@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 18-10-2024
 Version: 1.0
 """
+
 import copy
 import random
 from collections import OrderedDict
@@ -14,22 +15,46 @@ import torch
 from torch.utils.data import Dataset, Subset, DataLoader
 
 import constants
-from data.utils import convert_dataset_to_loader, get_num_classes_from_dataset, get_drifted_sample_indices
-from models.model import train, test, CNNModel, rapid_train, fedau_clientside_train, set_parameters, \
-    CNNTinyImageNet, CNNCIFAR10, CNNCIFAR100, test_subset_class_accuracy
+from data.utils import (
+    convert_dataset_to_loader,
+    get_num_classes_from_dataset,
+    get_drifted_sample_indices,
+)
+from models.model import (
+    train,
+    test,
+    CNNModel,
+    rapid_train,
+    fedau_clientside_train,
+    set_parameters,
+    CNNTinyImageNet,
+    CNNCIFAR10,
+    CNNCIFAR100,
+    test_subset_class_accuracy,
+)
 from strategy.Ditto import train_ditto_personal_model
 from strategy.FedRC import fedrc
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")  # Try "cuda" to train on GPU
-print(
-    f"Training on {DEVICE} using PyTorch {torch.__version__}"
-)
+print(f"Training on {DEVICE} using PyTorch {torch.__version__}")
 
 
 class Client:
-    def __init__(self, client_id, if_iid, model, epochs, mini_batch_size, local_trainset, testset,
-                 drift_recovery_method, drifted_sample_proportion, fedrc_cluster_count, learning_rates=None,
-                 drift_recovery_parameters=None):
+    def __init__(
+        self,
+        client_id,
+        if_iid,
+        model,
+        epochs,
+        mini_batch_size,
+        local_trainset,
+        testset,
+        drift_recovery_method,
+        drifted_sample_proportion,
+        fedrc_cluster_count,
+        learning_rates=None,
+        drift_recovery_parameters=None,
+    ):
         self.client_id = client_id
         self.iid = if_iid  # whether the client has IID data or not
         self.model = model
@@ -40,9 +65,15 @@ class Client:
         self.drift_recovery_method = drift_recovery_method
         self.trainloader = None  # initialized only when sample_data() is called
         self.testloader = None  # initialized only when sample_data() is called
-        self.parent_server_id = None  # server ID in the server hierarchy to which the client is connected
-        self.auxiliary_classifier_parameters = None  # distance of the client from the server in the server hierarchy
-        self.aux_trainloader = None  # dateset with random labels for training the auxiliary classifier in FedAU
+        self.parent_server_id = (
+            None  # server ID in the server hierarchy to which the client is connected
+        )
+        self.auxiliary_classifier_parameters = (
+            None  # distance of the client from the server in the server hierarchy
+        )
+        self.aux_trainloader = (
+            None  # dateset with random labels for training the auxiliary classifier in FedAU
+        )
         self.drift_id = None  # drift pattern ID assigned to this client (for clustering-based methods, e.g., or Oracle)
         self.learning_rate_group_id = None
         self.learning_rate_events = []
@@ -57,20 +88,29 @@ class Client:
         }
         if learning_rates:
             self.learning_rates.update(learning_rates)
-        self.learning_rates['learning_rate_mode'] = self.learning_rates.get(
-            'learning_rate_mode') or 'drifted-non-drifted'
+        self.learning_rates['learning_rate_mode'] = (
+            self.learning_rates.get('learning_rate_mode') or 'drifted-non-drifted'
+        )
         learning_rate_mode = self.learning_rates['learning_rate_mode']
         if learning_rate_mode not in ['drifted-non-drifted', 'drifted_only']:
             raise ValueError("Unsupported learning_rate_mode: " + str(learning_rate_mode))
         if learning_rate_mode == 'drifted_only':
             client_learning_rate_groups = self.learning_rates['client_learning_rate_groups']
             if not isinstance(client_learning_rate_groups, list) or not client_learning_rate_groups:
-                raise ValueError("client_learning_rate_groups must be a nonempty list in drifted_only mode.")
+                raise ValueError(
+                    "client_learning_rate_groups must be a nonempty list in drifted_only mode."
+                )
 
             group_fractions = []
             for group in client_learning_rate_groups:
-                if not isinstance(group, dict) or 'fraction' not in group or 'learning_rate' not in group:
-                    raise ValueError("Each client learning-rate group must define fraction and learning_rate.")
+                if (
+                    not isinstance(group, dict)
+                    or 'fraction' not in group
+                    or 'learning_rate' not in group
+                ):
+                    raise ValueError(
+                        "Each client learning-rate group must define fraction and learning_rate."
+                    )
 
                 fraction = group['fraction']
                 learning_rate = group['learning_rate']
@@ -91,11 +131,13 @@ class Client:
             'ditto_eval_personalized': True,
         }
         if drift_recovery_parameters:
-            self.ditto_parameters.update({
-                key: value
-                for key, value in drift_recovery_parameters.items()
-                if key in self.ditto_parameters
-            })
+            self.ditto_parameters.update(
+                {
+                    key: value
+                    for key, value in drift_recovery_parameters.items()
+                    if key in self.ditto_parameters
+                }
+            )
 
         # ===== Ditto specific initializations =====
         self.ditto_personal_model = None
@@ -112,10 +154,12 @@ class Client:
         # Pick indices of samples to be drifted in the local training set, if drifted_sample_proportion < 1.0
         if drifted_sample_proportion < 1.0:
             # indices of samples to be drifted
-            self.drifted_sample_indices_train = get_drifted_sample_indices(self.local_trainset.dataset,
-                                                                           drifted_sample_proportion)
-            self.drifted_sample_indices_test = get_drifted_sample_indices(self.testset.dataset,
-                                                                          drifted_sample_proportion)
+            self.drifted_sample_indices_train = get_drifted_sample_indices(
+                self.local_trainset.dataset, drifted_sample_proportion
+            )
+            self.drifted_sample_indices_test = get_drifted_sample_indices(
+                self.testset.dataset, drifted_sample_proportion
+            )
         else:
             self.drifted_sample_indices_train = None
             self.drifted_sample_indices_test = None
@@ -125,16 +169,22 @@ class Client:
             # Create a list of models of size 'fedrc_cluster_count' (equivalent to the number of models server) in each client for FedRC
             self.fedrc_models = [copy.deepcopy(model) for _ in range(fedrc_cluster_count)]
 
-            self.fedrc_optimizers = [torch.optim.SGD(model.parameters(), lr=0.01, momentum=0.9) for model in
-                                     self.fedrc_models]
+            self.fedrc_optimizers = [
+                torch.optim.SGD(model.parameters(), lr=0.01, momentum=0.9)
+                for model in self.fedrc_models
+            ]
 
             self.model = None
 
             # Cluster weights for client i and cluster K (initialized to 1/K, according to the original paper)
-            self.omega_i_k = torch.full((fedrc_cluster_count,), 1.0 / fedrc_cluster_count, device=DEVICE)
+            self.omega_i_k = torch.full(
+                (fedrc_cluster_count,), 1.0 / fedrc_cluster_count, device=DEVICE
+            )
 
             # Sample weights for client i, sample j, and cluster K (initialized to 1/K, according to the original paper)
-            self.gamma_i_j_k = torch.full((fedrc_cluster_count,), 1.0 / fedrc_cluster_count, device=DEVICE)
+            self.gamma_i_j_k = torch.full(
+                (fedrc_cluster_count,), 1.0 / fedrc_cluster_count, device=DEVICE
+            )
 
             # Original paper does not mention the initialization of C_y_k.
             # Following, I(x,y;theta_k) = exp(-f(x,y;theta_k))/C_y_k, we approximate C_y_k to 1.0 initially, since,
@@ -148,35 +198,40 @@ class Client:
             self.fedrc_models = None
 
     def get_model_weights(self):
-        """ Get the model weights and biases """
+        """Get the model weights and biases"""
         return self.model.state_dict()
 
     def sample_data(self):
-        """ Sample data from the train and test datasets unique to each client and create DataLoaders"""
+        """Sample data from the train and test datasets unique to each client and create DataLoaders"""
         # Create a DataLoader using a randomly sampled subset(fraction_of_data%) from the local training data
         fraction_of_data = 0.1
         subset_size = int(len(self.local_trainset) * fraction_of_data)
         indices = random.sample(range(len(self.local_trainset)), subset_size)
 
-        if (self.drift_recovery_method == constants.RecoveryAlgorithm.DITTO and
-                self.ditto_parameters['ditto_dynamic_lambda'] and subset_size > 1):
+        if (
+            self.drift_recovery_method == constants.RecoveryAlgorithm.DITTO
+            and self.ditto_parameters['ditto_dynamic_lambda']
+            and subset_size > 1
+        ):
             # Upstream Ditto reserves 10% of each client's local training data for dynamic-lambda validation.
             validation_size = max(1, int(subset_size * 0.1))
             train_indices = indices[:-validation_size]
             validation_indices = indices[-validation_size:]
             train_subset = Subset(self.local_trainset, train_indices)
             validation_subset = Subset(self.local_trainset, validation_indices)
-            self.ditto_validation_loader = convert_dataset_to_loader(_dataset=validation_subset,
-                                                                     _batch_size=self.mini_batch_size,
-                                                                     _is_shuffle=False)
+            self.ditto_validation_loader = convert_dataset_to_loader(
+                _dataset=validation_subset, _batch_size=self.mini_batch_size, _is_shuffle=False
+            )
         else:
             train_subset = Subset(self.local_trainset, indices)
             self.ditto_validation_loader = None
 
-        self.trainloader = convert_dataset_to_loader(_dataset=train_subset,
-                                                     _batch_size=self.mini_batch_size)
-        self.testloader = convert_dataset_to_loader(_dataset=self.testset, _batch_size=self.mini_batch_size,
-                                                    _is_shuffle=False)
+        self.trainloader = convert_dataset_to_loader(
+            _dataset=train_subset, _batch_size=self.mini_batch_size
+        )
+        self.testloader = convert_dataset_to_loader(
+            _dataset=self.testset, _batch_size=self.mini_batch_size, _is_shuffle=False
+        )
 
     @staticmethod
     def _normalize_drifted_client_ids(_drifted_client_indices: List) -> set:
@@ -249,7 +304,9 @@ class Client:
             self.ditto_personal_model = copy.deepcopy(self.model)
             self.ditto_initialized = True
 
-    def _fit_ditto(self, server_model_parameters: OrderedDict, _learning_rate: float, rate_observer=None) -> None:
+    def _fit_ditto(
+        self, server_model_parameters: OrderedDict, _learning_rate: float, rate_observer=None
+    ) -> None:
         """
         Train Ditto's upload/global model and persistent personalized model.
         :param server_model_parameters: Current server/global model parameters.
@@ -263,7 +320,13 @@ class Client:
             server_model_parameters = None
 
         # The uploaded model follows the existing global path and is the only model aggregated by the server.
-        train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate, rate_observer=rate_observer)
+        train(
+            self.model,
+            self.trainloader,
+            _epochs=self.epochs,
+            lr=_learning_rate,
+            rate_observer=rate_observer,
+        )
         if is_initial_training:
             server_model_parameters = copy.deepcopy(self.model.state_dict())
 
@@ -287,14 +350,24 @@ class Client:
             dynamic_lambda=self.ditto_parameters['ditto_dynamic_lambda'],
             lambda_candidates=self.ditto_parameters['ditto_lambda_candidates'],
             validation_loader=self.ditto_validation_loader,
-            rate_observer=rate_observer
+            rate_observer=rate_observer,
         )
         self.ditto_selected_lambdas = selected_lambdas
-        self.ditto_selected_lambda = selected_lambdas[-1] if selected_lambdas else self.ditto_parameters['ditto_lambda']
+        self.ditto_selected_lambda = (
+            selected_lambdas[-1] if selected_lambdas else self.ditto_parameters['ditto_lambda']
+        )
 
-    def fit(self, _is_drift: bool, _is_drift_end: bool, server_model_parameters: OrderedDict, _client_id: int,
-            drift_recovery_method: str, _drifted_client_indices: List, _dataset_name: str,
-            expected_learning_rate: float = None) -> None:
+    def fit(
+        self,
+        _is_drift: bool,
+        _is_drift_end: bool,
+        server_model_parameters: OrderedDict,
+        _client_id: int,
+        drift_recovery_method: str,
+        _drifted_client_indices: List,
+        _dataset_name: str,
+        expected_learning_rate: float = None,
+    ) -> None:
         """
         Train the client model using new data and server parameters and return the updated model weights and biases
         :param _is_drift: Flag indicating whether drift has occurred or not
@@ -308,70 +381,115 @@ class Client:
         :return: None
         """
         _learning_rate = self._get_fit_learning_rate(_client_id, _drifted_client_indices)
-        if expected_learning_rate is not None and abs(_learning_rate - expected_learning_rate) > 1e-12:
-            raise ValueError("Client learning-rate verification failed for client "
-                             + str(self.client_id) + ": expected " + str(expected_learning_rate)
-                             + ", got " + str(_learning_rate))
+        if (
+            expected_learning_rate is not None
+            and abs(_learning_rate - expected_learning_rate) > 1e-12
+        ):
+            raise ValueError(
+                "Client learning-rate verification failed for client "
+                + str(self.client_id)
+                + ": expected "
+                + str(expected_learning_rate)
+                + ", got "
+                + str(_learning_rate)
+            )
 
         if not hasattr(self, 'learning_rate_events'):
             self.learning_rate_events = []
 
         def record_rate(stage, optimizer, rates):
-            self.learning_rate_events.append({
-                'round': getattr(self, 'learning_rate_round', None),
-                'client_id': self.client_id,
-                'method': drift_recovery_method,
-                'is_drift': bool(_is_drift),
-                'is_drift_end': bool(_is_drift_end),
-                'selected_rate': float(_learning_rate),
-                'stage': stage,
-                'optimizer': optimizer,
-                'actual_rates': rates,
-            })
+            self.learning_rate_events.append(
+                {
+                    'round': getattr(self, 'learning_rate_round', None),
+                    'client_id': self.client_id,
+                    'method': drift_recovery_method,
+                    'is_drift': bool(_is_drift),
+                    'is_drift_end': bool(_is_drift_end),
+                    'selected_rate': float(_learning_rate),
+                    'stage': stage,
+                    'optimizer': optimizer,
+                    'actual_rates': rates,
+                }
+            )
 
         if drift_recovery_method == constants.RecoveryAlgorithm.DITTO:
             self._fit_ditto(server_model_parameters, _learning_rate, record_rate)
             return
 
         if not _is_drift:
-            if _is_drift_end and drift_recovery_method == constants.RecoveryAlgorithm.FLUID:  # after drift ends
+            if (
+                _is_drift_end and drift_recovery_method == constants.RecoveryAlgorithm.FLUID
+            ):  # after drift ends
                 # Rapid retraining (2nd order) + reinitialization of client parameters from the global model from scratch
-                rapid_train(self.model, self.trainloader, _epochs=self.epochs, _batch_size=self.mini_batch_size,
-                            _step_multiplier=_learning_rate, _rate_observer=record_rate)
+                rapid_train(
+                    self.model,
+                    self.trainloader,
+                    _epochs=self.epochs,
+                    _batch_size=self.mini_batch_size,
+                    _step_multiplier=_learning_rate,
+                    _rate_observer=record_rate,
+                )
             else:  # before drift begins
                 # Train the client model using new data and server parameters
-                train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate, rate_observer=record_rate)
+                train(
+                    self.model,
+                    self.trainloader,
+                    _epochs=self.epochs,
+                    lr=_learning_rate,
+                    rate_observer=record_rate,
+                )
         else:
             # Train the client model using new data and server parameters
-            if drift_recovery_method in [constants.RecoveryAlgorithm.FEDAVG, constants.RecoveryAlgorithm.ORACLE,
-                                         constants.RecoveryAlgorithm.FEDCOLLAB]:
+            if drift_recovery_method in [
+                constants.RecoveryAlgorithm.FEDAVG,
+                constants.RecoveryAlgorithm.ORACLE,
+                constants.RecoveryAlgorithm.FEDCOLLAB,
+            ]:
                 # Adam-based recovery (1st order) + reinitialization of client parameters from the global model from scratch
-                train(self.model, self.trainloader, _epochs=self.epochs, lr=_learning_rate, rate_observer=record_rate)
+                train(
+                    self.model,
+                    self.trainloader,
+                    _epochs=self.epochs,
+                    lr=_learning_rate,
+                    rate_observer=record_rate,
+                )
             elif drift_recovery_method == constants.RecoveryAlgorithm.RRT:
                 # Rapid retraining (2nd order) + reinitialization of client parameters from the global model from scratch
-                rapid_train(self.model, self.trainloader, _epochs=self.epochs, _batch_size=self.mini_batch_size,
-                            _rate_observer=record_rate)
-            elif drift_recovery_method in [constants.RecoveryAlgorithm.FEDAU, constants.RecoveryAlgorithm.FLUID,
-                                           constants.RecoveryAlgorithm.FEDEX]:
+                rapid_train(
+                    self.model,
+                    self.trainloader,
+                    _epochs=self.epochs,
+                    _batch_size=self.mini_batch_size,
+                    _rate_observer=record_rate,
+                )
+            elif drift_recovery_method in [
+                constants.RecoveryAlgorithm.FEDAU,
+                constants.RecoveryAlgorithm.FLUID,
+                constants.RecoveryAlgorithm.FEDEX,
+            ]:
                 # FedAU client side operations
-                self.auxiliary_classifier_parameters = fedau_clientside_train(self.model, self.trainloader,
-                                                                              self.aux_trainloader,
-                                                                              server_model_parameters,
-                                                                              _drifted_client_indices, _client_id,
-                                                                              drift_recovery_method,
-                                                                              _epochs=self.epochs,
-                                                                              _mini_batch_size=self.mini_batch_size,
-                                                                              _dataset_name=_dataset_name,
-                                                                              _learning_rate=_learning_rate,
-                                                                              _rate_observer=record_rate)
+                self.auxiliary_classifier_parameters = fedau_clientside_train(
+                    self.model,
+                    self.trainloader,
+                    self.aux_trainloader,
+                    server_model_parameters,
+                    _drifted_client_indices,
+                    _client_id,
+                    drift_recovery_method,
+                    _epochs=self.epochs,
+                    _mini_batch_size=self.mini_batch_size,
+                    _dataset_name=_dataset_name,
+                    _learning_rate=_learning_rate,
+                    _rate_observer=record_rate,
+                )
 
     def evaluate(self):
-        """ Evaluate the client model on the validation data and return the loss and accuracy """
+        """Evaluate the client model on the validation data and return the loss and accuracy"""
         loss, accuracy = test(self.model, self.testloader)
         return float(loss), float(accuracy)
 
     def evaluate_classwise_accuracy(self, drifted_classes: set):
-        """ Evaluate the client model on the validation data and return the class-wise accuracy """
+        """Evaluate the client model on the validation data and return the class-wise accuracy"""
         loss, accuracy = test_subset_class_accuracy(self.model, self.testloader, drifted_classes)
         return float(loss), float(accuracy)
 
@@ -391,11 +509,13 @@ class Client:
         :return: loss and accuracy
         """
         self._ensure_ditto_personal_model()
-        loss, accuracy = test_subset_class_accuracy(self.ditto_personal_model, self.testloader, drifted_classes)
+        loss, accuracy = test_subset_class_accuracy(
+            self.ditto_personal_model, self.testloader, drifted_classes
+        )
         return float(loss), float(accuracy)
 
     def evaluate_fedrc_models(self):
-        """ Evaluate all FedRC models in the client on the validation data and return the loss and accuracy """
+        """Evaluate all FedRC models in the client on the validation data and return the loss and accuracy"""
         losses = []
         accuracies = []
         for model in self.fedrc_models:
@@ -405,8 +525,13 @@ class Client:
         return losses, accuracies
 
 
-def client_initial_training(_clients: List[Client], _is_drift: bool, _is_drift_end: bool,
-                            _drift_recovery_method: str = None, _drifted_client_indices: List = None) -> List:
+def client_initial_training(
+    _clients: List[Client],
+    _is_drift: bool,
+    _is_drift_end: bool,
+    _drift_recovery_method: str = None,
+    _drifted_client_indices: List = None,
+) -> List:
     """
     Train the clients initially using their local data.
     :param _clients: List of client instances
@@ -423,12 +548,22 @@ def client_initial_training(_clients: List[Client], _is_drift: bool, _is_drift_e
     for client in _clients:
         client.sample_data()
         expected_learning_rate = client.get_expected_fit_learning_rate(_drifted_client_indices)
-        client.fit(_is_drift, _is_drift_end, None, client.client_id, _drift_recovery_method,
-                   _drifted_client_indices, None, expected_learning_rate=expected_learning_rate)
+        client.fit(
+            _is_drift,
+            _is_drift_end,
+            None,
+            client.client_id,
+            _drift_recovery_method,
+            _drifted_client_indices,
+            None,
+            expected_learning_rate=expected_learning_rate,
+        )
 
         if _drift_recovery_method == constants.RecoveryAlgorithm.FEDRC:
             # Evaluate all FedRC models in the client
-            losses, accuracies = client.evaluate_fedrc_models()  # returns ([loss1, loss2,...], [acc1, acc2,...])
+            losses, accuracies = (
+                client.evaluate_fedrc_models()
+            )  # returns ([loss1, loss2,...], [acc1, acc2,...])
             initial_client_loss_and_accuracy.append((losses, accuracies))
         else:
             initial_client_loss_and_accuracy.append(client.evaluate())  # return (loss, accuracy)
@@ -436,8 +571,9 @@ def client_initial_training(_clients: List[Client], _is_drift: bool, _is_drift_e
     return initial_client_loss_and_accuracy
 
 
-def change_client_drift_recovery_method(clients: List[Client], drift_recovery_method: str,
-                                        drifted_client_indices: List[int]) -> None:
+def change_client_drift_recovery_method(
+    clients: List[Client], drift_recovery_method: str, drifted_client_indices: List[int]
+) -> None:
     """
     Change the drift recovery method of the clients.
     :param clients: List of client instances
@@ -455,8 +591,12 @@ def change_client_drift_recovery_method(clients: List[Client], drift_recovery_me
                 client.drift_recovery_method = drift_recovery_method
 
 
-def set_client_drift_ids(clients: List[Client], drifted_client_indices: List[int], unique_drift_ids: List[int],
-                         current_step_drift_patterns: List[int]) -> None:
+def set_client_drift_ids(
+    clients: List[Client],
+    drifted_client_indices: List[int],
+    unique_drift_ids: List[int],
+    current_step_drift_patterns: List[int],
+) -> None:
     """
     Sets/changes the drift pattern IDs of the drifted clients.
     :param clients: List of client instances
@@ -487,9 +627,19 @@ def get_client_by_id(clients: List[Client], client_id: int) -> Client:
     raise ValueError(f"Client with ID {client_id} not found.")
 
 
-def client_fn(client_id: int, if_iid: bool, num_local_epochs: int, mini_batch_size: int,
-              _dataset: List[Dataset], drift_recovery_method: str, drifted_sample_proportion: float,
-              fedrc_cluster_count: int, dataset_name: str, learning_rates=None, drift_recovery_parameters=None) -> Client:
+def client_fn(
+    client_id: int,
+    if_iid: bool,
+    num_local_epochs: int,
+    mini_batch_size: int,
+    _dataset: List[Dataset],
+    drift_recovery_method: str,
+    drifted_sample_proportion: float,
+    fedrc_cluster_count: int,
+    dataset_name: str,
+    learning_rates=None,
+    drift_recovery_parameters=None,
+) -> Client:
     """
     Create a client instances on demand for the optimal use of resources.
     :param client_id: client id
@@ -507,7 +657,10 @@ def client_fn(client_id: int, if_iid: bool, num_local_epochs: int, mini_batch_si
     :returns Client: A Client instance.
     """
     # Load model
-    if dataset_name == constants.DatasetNames.MNIST or dataset_name == constants.DatasetNames.F_MNIST:
+    if (
+        dataset_name == constants.DatasetNames.MNIST
+        or dataset_name == constants.DatasetNames.F_MNIST
+    ):
         _model = CNNModel()
     elif dataset_name == constants.DatasetNames.CIFAR_10:
         _model = CNNCIFAR10()
@@ -522,8 +675,17 @@ def client_fn(client_id: int, if_iid: bool, num_local_epochs: int, mini_batch_si
     local_trainset, testset = _dataset
 
     # Create a  single Flower client representing a single organization
-    return Client(client_id=client_id, if_iid=if_iid, model=_model, epochs=num_local_epochs,
-                  mini_batch_size=mini_batch_size, local_trainset=local_trainset, testset=testset,
-                  drift_recovery_method=drift_recovery_method, drifted_sample_proportion=drifted_sample_proportion,
-                  fedrc_cluster_count=fedrc_cluster_count, learning_rates=learning_rates,
-                  drift_recovery_parameters=drift_recovery_parameters)
+    return Client(
+        client_id=client_id,
+        if_iid=if_iid,
+        model=_model,
+        epochs=num_local_epochs,
+        mini_batch_size=mini_batch_size,
+        local_trainset=local_trainset,
+        testset=testset,
+        drift_recovery_method=drift_recovery_method,
+        drifted_sample_proportion=drifted_sample_proportion,
+        fedrc_cluster_count=fedrc_cluster_count,
+        learning_rates=learning_rates,
+        drift_recovery_parameters=drift_recovery_parameters,
+    )

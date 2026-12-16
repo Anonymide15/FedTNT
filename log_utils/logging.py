@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 10-01-2025
 Version: 1.0
 """
+
 import csv
 import os
 import pickle
@@ -21,7 +22,9 @@ from typing import List, Tuple, Dict, Any
 import constants
 
 
-def write_experiment_readme(output_path: str, configuration: Dict, details: Dict, status: str) -> None:
+def write_experiment_readme(
+    output_path: str, configuration: Dict, details: Dict, status: str
+) -> None:
     """
     Record the exact configuration and provenance alongside experiment outputs.
     Archive prior documentation when starting a new invocation in the same folder.
@@ -37,7 +40,11 @@ def write_experiment_readme(output_path: str, configuration: Dict, details: Dict
     manifest_path = folder / 'run_manifest.json'
     previous = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     if status == 'running' and (previous or (folder / 'README.md').exists()):
-        archive = folder / 'documentation_history' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
+        archive = (
+            folder
+            / 'documentation_history'
+            / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
+        )
         archive.mkdir(parents=True)
         for name in ['README.md', 'run_manifest.json']:
             path = folder / name
@@ -45,7 +52,16 @@ def write_experiment_readme(output_path: str, configuration: Dict, details: Dict
                 (archive / name).write_bytes(path.read_bytes())
     root = Path(__file__).resolve().parents[1]
     source_paths = list(root.glob('*.py'))
-    for name in ['data', 'drift_concepts', 'federated_network', 'models', 'strategy', 'log_utils', 'plot_utils', 'distance_metrics']:
+    for name in [
+        'data',
+        'drift_concepts',
+        'federated_network',
+        'models',
+        'strategy',
+        'log_utils',
+        'plot_utils',
+        'distance_metrics',
+    ]:
         source_paths.extend((root / name).rglob('*.py'))
     source_hashes = {
         str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -60,18 +76,28 @@ def write_experiment_readme(output_path: str, configuration: Dict, details: Dict
     torch_module = sys.modules.get('torch')
     cuda = {}
     if torch_module is not None:
-        cuda = dict(build_version=torch_module.version.cuda,
-                    available=torch_module.cuda.is_available(),
-                    cudnn_version=torch_module.backends.cudnn.version())
+        cuda = dict(
+            build_version=torch_module.version.cuda,
+            available=torch_module.cuda.is_available(),
+            cudnn_version=torch_module.backends.cudnn.version(),
+        )
         if cuda['available']:
-            cuda['device_name'] = torch_module.cuda.get_device_name(torch_module.cuda.current_device())
+            cuda['device_name'] = torch_module.cuda.get_device_name(
+                torch_module.cuda.current_device()
+            )
     manifest = dict(
         status=status,
         started_at_utc=previous.get('started_at_utc', now) if status == 'completed' else now,
         updated_at_utc=now,
-        command=shlex.join([sys.executable] + sys.argv), working_directory=str(Path.cwd()),
-        python=platform.python_version(), platform=platform.platform(), package_versions=versions, cuda=cuda,
-        configuration=configuration, details=details, source_sha256=source_hashes,
+        command=shlex.join([sys.executable] + sys.argv),
+        working_directory=str(Path.cwd()),
+        python=platform.python_version(),
+        platform=platform.platform(),
+        package_versions=versions,
+        cuda=cuda,
+        configuration=configuration,
+        details=details,
+        source_sha256=source_hashes,
     )
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
     text = (
@@ -81,7 +107,9 @@ def write_experiment_readme(output_path: str, configuration: Dict, details: Dict
         'older metadata files can remain. Consult this manifest and the individual run status rather than old conditional logs.\n\n'
         '## Command\n\n```bash\n' + manifest['command'] + '\n```\n\n'
         'Working directory: `' + manifest['working_directory'] + '`.\n\n'
-        '## Experiment design and metrics\n\n```json\n' + json.dumps(details, indent=2) + '\n```\n\n'
+        '## Experiment design and metrics\n\n```json\n'
+        + json.dumps(details, indent=2)
+        + '\n```\n\n'
         '## Exact configuration\n\n```json\n' + json.dumps(configuration, indent=2) + '\n```\n\n'
         '## Interpretation\n\n'
         'The unlearning classifier is alpha * learning classifier + (1 - alpha) * auxiliary classifier. '
@@ -95,10 +123,10 @@ def write_experiment_readme(output_path: str, configuration: Dict, details: Dict
         'non-drifted clients continue their configured training path.\n\n'
         'These simulation logs do not themselves define an NTA reference. Reproducing NTA requires the exact '
         'counterfactual file, evaluation data/state, client matching, rounds, and positive-clipping/averaging rule. '
-        'A sensitivity validation run cannot be expected to equal a test-set ablation solely because its hyperparameters match.\n\n'
         '## Software and source\n\n'
         f'Python {manifest["python"]}; {manifest["platform"]}.\n\n```json\n'
-        + json.dumps(dict(packages=versions, cuda=cuda), indent=2) + '\n```\n\n'
+        + json.dumps(dict(packages=versions, cuda=cuda), indent=2)
+        + '\n```\n\n'
         'Source-file SHA-256 hashes, timestamps and all settings are saved in `run_manifest.json`.\n'
     )
     (folder / 'README.md').write_text(text)

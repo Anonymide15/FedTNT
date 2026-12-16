@@ -5,6 +5,7 @@ Author: Anonymous
 Date: 19-09-2024
 Version: 1.0
 """
+
 from __future__ import annotations
 
 import os
@@ -42,11 +43,17 @@ def split_mnist_training_validation(dataset: Dataset, fraction: float, seed: int
     indices = torch.randperm(len(dataset), generator=torch.Generator().manual_seed(seed))
     training = copy.deepcopy(dataset)
     validation = copy.deepcopy(dataset)
-    training.data = (dataset.data[indices[validation_size:]].clone() if isinstance(dataset.data, torch.Tensor)
-                     else dataset.data[indices[validation_size:].numpy()].copy())
+    training.data = (
+        dataset.data[indices[validation_size:]].clone()
+        if isinstance(dataset.data, torch.Tensor)
+        else dataset.data[indices[validation_size:].numpy()].copy()
+    )
     training.targets = dataset.targets[indices[validation_size:]].clone()
-    validation.data = (dataset.data[indices[:validation_size]].clone() if isinstance(dataset.data, torch.Tensor)
-                       else dataset.data[indices[:validation_size].numpy()].copy())
+    validation.data = (
+        dataset.data[indices[:validation_size]].clone()
+        if isinstance(dataset.data, torch.Tensor)
+        else dataset.data[indices[:validation_size].numpy()].copy()
+    )
     validation.targets = dataset.targets[indices[:validation_size]].clone()
     return [training, validation]
 
@@ -73,7 +80,9 @@ class CustomDataset(Dataset):
         return image, label
 
 
-def convert_dataset_to_loader(_dataset: Dataset, _batch_size: int, _is_shuffle: bool = True) -> DataLoader:
+def convert_dataset_to_loader(
+    _dataset: Dataset, _batch_size: int, _is_shuffle: bool = True
+) -> DataLoader:
     """
     Converts the Dataset object to DataLoader object.
     :param _dataset: Dataset (torch.utils.data objects) object that needs to be converted to DataLoader object.
@@ -84,8 +93,9 @@ def convert_dataset_to_loader(_dataset: Dataset, _batch_size: int, _is_shuffle: 
     return DataLoader(_dataset, batch_size=_batch_size, shuffle=_is_shuffle)
 
 
-def convert_custom_dataset_to_loader(_dataset: List[Tensor, Tensor], _batch_size: int,
-                                     _is_shuffle: bool) -> DataLoader:
+def convert_custom_dataset_to_loader(
+    _dataset: List[Tensor, Tensor], _batch_size: int, _is_shuffle: bool
+) -> DataLoader:
     """
     Converts the CustomDataset object to DataLoader object.
     :param _dataset: Input data and labels that needs to be converted to DataLoader object.
@@ -94,8 +104,9 @@ def convert_custom_dataset_to_loader(_dataset: List[Tensor, Tensor], _batch_size
     :return: DataLoader object.
     """
     # Assuming grayscale, update for RGB in 'transforms.Normalize', if necessary
-    transform_mnist = transforms.Compose([transforms.ToTensor(),
-                                          transforms.Normalize((0.5,), (0.5,))])
+    transform_mnist = transforms.Compose(
+        [transforms.ToTensor(), transforms.Normalize((0.5,), (0.5,))]
+    )
 
     # Wrap the image and label data in a Dataset and create a dataloader
     dataset = CustomDataset(images=_dataset[0], labels=_dataset[1], transform=transform_mnist)
@@ -103,8 +114,12 @@ def convert_custom_dataset_to_loader(_dataset: List[Tensor, Tensor], _batch_size
     return DataLoader(dataset, batch_size=_batch_size, shuffle=_is_shuffle)
 
 
-def read_datasets(_dataset_dir: str, _dataset_filename: constants.DatasetFileNames,
-                  _dataset_name: str, _batch_size: int) -> List[Tuple[Tensor, Tensor]]:
+def read_datasets(
+    _dataset_dir: str,
+    _dataset_filename: constants.DatasetFileNames,
+    _dataset_name: str,
+    _batch_size: int,
+) -> List[Tuple[Tensor, Tensor]]:
     """
     Reads and returns datasets.
     :param _dataset_dir: directory where the dataset is stored.
@@ -115,12 +130,20 @@ def read_datasets(_dataset_dir: str, _dataset_filename: constants.DatasetFileNam
     """
 
     trainset = (
-        read_image_file(os.path.join(_dataset_dir, _dataset_filename.get_train_images(_dataset_name)[0])),
-        read_label_file(os.path.join(_dataset_dir, _dataset_filename.get_train_labels(_dataset_name)[0])),
+        read_image_file(
+            os.path.join(_dataset_dir, _dataset_filename.get_train_images(_dataset_name)[0])
+        ),
+        read_label_file(
+            os.path.join(_dataset_dir, _dataset_filename.get_train_labels(_dataset_name)[0])
+        ),
     )
     testset = (
-        read_image_file(os.path.join(_dataset_dir, _dataset_filename.get_test_images(_dataset_name)[0])),
-        read_label_file(os.path.join(_dataset_dir, _dataset_filename.get_test_labels(_dataset_name)[0]))
+        read_image_file(
+            os.path.join(_dataset_dir, _dataset_filename.get_test_images(_dataset_name)[0])
+        ),
+        read_label_file(
+            os.path.join(_dataset_dir, _dataset_filename.get_test_labels(_dataset_name)[0])
+        ),
     )
 
     return [trainset, testset]
@@ -134,7 +157,9 @@ def split_iid_dataset(_dataset: Dataset, _num_partitions: int) -> List[Subset]:
     :return: None
     """
     partition_size = len(_dataset) // _num_partitions  # Compute size of each partition
-    partition_lengths = [partition_size] * _num_partitions  # Create a list; value=partition_size, length=num_partitions
+    partition_lengths = [
+        partition_size
+    ] * _num_partitions  # Create a list; value=partition_size, length=num_partitions
 
     # If the dataset cannot be evenly split into partitions, add the remaining data to the last partition. This is to
     # avoid the possible runtime exception when calling random_split() function.
@@ -170,10 +195,14 @@ def get_dataset_targets(dataset: Dataset) -> np.ndarray:
     return np.array(targets)
 
 
-def split_noniid_dataset(dataset: Dataset, num_partitions: int,
-                         distribution: str = constants.DatasetPartitionDistribution.PATHOLOGICAL,
-                         dirichlet_alpha: float = 1.0, dirichlet_seed=None,
-                         dirichlet_min_partition_size: int = 1) -> List[Subset]:
+def split_noniid_dataset(
+    dataset: Dataset,
+    num_partitions: int,
+    distribution: str = constants.DatasetPartitionDistribution.PATHOLOGICAL,
+    dirichlet_alpha: float = 1.0,
+    dirichlet_seed=None,
+    dirichlet_min_partition_size: int = 1,
+) -> List[Subset]:
     """
     Splits the dataset into the selected non-IID distribution.
     :param dataset: The full dataset to split.
@@ -190,11 +219,7 @@ def split_noniid_dataset(dataset: Dataset, num_partitions: int,
 
     if distribution == constants.DatasetPartitionDistribution.DIRICHLET:
         return split_noniid_dirichlet(
-            dataset,
-            num_partitions,
-            dirichlet_alpha,
-            dirichlet_min_partition_size,
-            dirichlet_seed
+            dataset, num_partitions, dirichlet_alpha, dirichlet_min_partition_size, dirichlet_seed
         )
 
     raise ValueError(f"Unsupported non-IID partition distribution: {distribution}")
@@ -219,12 +244,14 @@ def split_noniid_pathological(dataset: Dataset, num_partitions: int) -> List[Sub
 
     # Split sorted indices into equal parts
     partition_size = len(sorted_indices) // num_partitions
-    partition_indices = [sorted_indices[i * partition_size: (i + 1) * partition_size] for i in range(num_partitions)]
+    partition_indices = [
+        sorted_indices[i * partition_size : (i + 1) * partition_size] for i in range(num_partitions)
+    ]
 
     # If there's a remainder, add remaining samples to the last partition
     if len(sorted_indices) % num_partitions != 0:
         partition_indices[-1] = np.concatenate(
-            [partition_indices[-1], sorted_indices[num_partitions * partition_size:]]
+            [partition_indices[-1], sorted_indices[num_partitions * partition_size :]]
         )
 
     # Create subsets for each partition
@@ -236,8 +263,14 @@ def split_noniid_pathological(dataset: Dataset, num_partitions: int) -> List[Sub
     return partitioned_datasets
 
 
-def split_noniid_dirichlet(dataset: Dataset, num_partitions: int, alpha: float = 1.0,
-                           min_partition_size: int = 1, seed=None, max_retries: int = 100) -> List[Subset]:
+def split_noniid_dirichlet(
+    dataset: Dataset,
+    num_partitions: int,
+    alpha: float = 1.0,
+    min_partition_size: int = 1,
+    seed=None,
+    max_retries: int = 100,
+) -> List[Subset]:
     """
     Splits the dataset into non-IID partitions using a Dirichlet distribution.
     :param dataset: The full dataset to split.
@@ -285,9 +318,14 @@ def split_noniid_dirichlet(dataset: Dataset, num_partitions: int, alpha: float =
                 partition_indices[partition_id].extend(class_indices[start_idx:end_idx].tolist())
                 start_idx = end_idx
 
-        partition_sizes = [len(indices_per_partition) for indices_per_partition in partition_indices]
+        partition_sizes = [
+            len(indices_per_partition) for indices_per_partition in partition_indices
+        ]
         if all(partition_size >= min_partition_size for partition_size in partition_sizes):
-            return [Subset(dataset, indices_per_partition) for indices_per_partition in partition_indices]
+            return [
+                Subset(dataset, indices_per_partition)
+                for indices_per_partition in partition_indices
+            ]
 
     raise ValueError(
         "Unable to create Dirichlet partitions with the requested minimum partition size. "
@@ -354,7 +392,7 @@ def get_random_labels(labels: List[int], num_elements: int) -> Tensor:
     return torch.tensor(random_labels, dtype=torch.long)
 
 
-def get_drifted_sample_indices(dataset: Dataset, drifted_sample_proportion:float)-> List[int]:
+def get_drifted_sample_indices(dataset: Dataset, drifted_sample_proportion: float) -> List[int]:
     """
     Get random indices of samples that are considered drifted in the dataset, based on the specified proportion.
     :param dataset: The dataset object
